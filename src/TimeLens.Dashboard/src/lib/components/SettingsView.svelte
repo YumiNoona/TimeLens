@@ -33,11 +33,12 @@
   let pairMessage = $state('');
   let pairCopied = $state(false);
   type PairState = 'checking' | 'not-paired' | 'connecting' | 'connected' | 'paired-offline' | 'outdated' | 'error';
-  type ExtensionStatus = { paired: boolean; connected: boolean; compatible: boolean; browser: string; version: string; ageSeconds: number; minimumVersion: string };
+  type ExtensionStatus = { paired: boolean; pairedConnections: number; pairingRevision: number; connected: boolean; compatible: boolean; browser: string; version: string; ageSeconds: number; minimumVersion: string };
   let pairState: PairState = $state('checking');
   let extensionStatus: ExtensionStatus | null = $state(null);
   let pairPoll: ReturnType<typeof setInterval> | null = null;
   let pairExpiresAt = $state(0);
+  let pairBaselineRevision = 0;
   let privacyBusy = $state(false);
   let idleMinutes = $state(3);
   let theme = $state('default');
@@ -212,12 +213,14 @@
   }
 
   async function createPairCode() {
+    pairBaselineRevision = extensionStatus?.pairingRevision ?? 0;
     privacyBusy = true;
     pairMessage = '';
     try {
       const response = await fetch('/api/pair/code', { method: 'POST' });
       if (!response.ok) throw new Error();
       const result = await response.json();
+      pairBaselineRevision = Number(result.pairingRevision) || pairBaselineRevision;
       pairCode = result.code;
       pairExpiresAt = Date.now() + (Number(result.expiresInSeconds) || 120) * 1000;
       pairState = 'connecting';
@@ -232,20 +235,31 @@
     try {
       const response = await fetch('/api/extension-status?light=true', { cache: 'no-store' });
       if (!response.ok) throw new Error();
-      extensionStatus = await response.json();
-      if (extensionStatus?.connected && extensionStatus.compatible) {
-        pairState = 'connected';
-        pairCode = '';
-        pairExpiresAt = 0;
-        pairMessage = `${extensionStatus.browser || 'Browser'} extension connected and reporting activity.`;
-      } else if (pairCode && Date.now() < pairExpiresAt) pairState = 'connecting';
-      else if (pairCode) {
+      const status: ExtensionStatus = await response.json();
+      extensionStatus = status;
+      if (pairCode && Date.now() < pairExpiresAt) {
+        if (status.pairingRevision > pairBaselineRevision) {
+          pairCode = '';
+          pairExpiresAt = 0;
+          pairState = status.connected && status.compatible
+            ? 'connected'
+            : status.connected ? 'outdated' : 'paired-offline';
+          pairMessage = `Browser paired. ${status.pairedConnections} browser connection${status.pairedConnections === 1 ? '' : 's'} saved.`;
+        } else {
+          // An existing browser may remain connected while a second browser is
+          // pairing. Keep showing the new code until its connection is saved.
+          pairState = 'connecting';
+        }
+      } else if (pairCode) {
         pairCode = '';
         pairExpiresAt = 0;
         pairMessage = 'Pairing code expired. Choose Connect to generate a new code.';
-        pairState = extensionStatus?.paired ? 'paired-offline' : 'not-paired';
-      } else if (extensionStatus?.connected && !extensionStatus.compatible) pairState = 'outdated';
-      else if (extensionStatus?.paired) pairState = 'paired-offline';
+        pairState = status.connected && status.compatible ? 'connected'
+          : status.connected ? 'outdated'
+          : status.paired ? 'paired-offline' : 'not-paired';
+      } else if (status.connected && status.compatible) pairState = 'connected';
+      else if (status.connected && !status.compatible) pairState = 'outdated';
+      else if (status.paired) pairState = 'paired-offline';
       else pairState = 'not-paired';
     } catch { pairState = 'error'; }
   }
@@ -540,7 +554,7 @@
         <input type="checkbox" class="toggle" checked={browserStoreTitles} onchange={(e) => setToggle('browserStoreTitles', e, value => browserStoreTitles = value)} />
       </label>
       <div class="setting-row pair-row">
-        <div class="setting-info"><span class="setting-label">Browser extension</span><span class="pair-status {pairState}"><i aria-hidden="true"></i>{pairStateLabel()}</span><span class="setting-desc">Pair once per browser. The secure connection is remembered across browser, app, and PC restarts.</span>{#if extensionStatus?.paired && extensionStatus.browser !== 'unknown'}<span class="pair-meta">{extensionStatus.browser} · v{extensionStatus.version}{extensionStatus.ageSeconds >= 0 ? ` · last seen ${extensionStatus.ageSeconds < 60 ? 'just now' : Math.floor(extensionStatus.ageSeconds / 60) + 'm ago'}` : ''}</span>{/if}</div>
+        <div class="setting-info"><span class="setting-label">Browser extension</span><span class="pair-status {pairState}"><i aria-hidden="true"></i>{pairStateLabel()}</span><span class="setting-desc">Pair once for each browser profile. Each profile keeps its own secure connection across browser, app, and PC restarts.</span>{#if extensionStatus?.paired}<span class="pair-meta">{extensionStatus.pairedConnections} browser connection{extensionStatus.pairedConnections === 1 ? '' : 's'} saved</span>{/if}{#if extensionStatus?.paired && extensionStatus.browser !== 'unknown'}<span class="pair-meta">Latest activity: {extensionStatus.browser} · v{extensionStatus.version}{extensionStatus.ageSeconds >= 0 ? ` · last seen ${extensionStatus.ageSeconds < 60 ? 'just now' : Math.floor(extensionStatus.ageSeconds / 60) + 'm ago'}` : ''}</span>{/if}</div>
         <div class="browser-actions">
           <div class="button-group download-actions">
             <button class="secondary-btn" type="button" title="Download the Firefox extension package" onclick={() => window.open('https://github.com/YumiNoona/TimeLens/releases/latest/download/TimeLens-Firefox-Extension.zip','_blank')}><i class="ti ti-brand-firefox"></i>Get Firefox ZIP</button>
@@ -548,7 +562,7 @@
           </div>
           <div class="button-group connection-actions">
             {#if pairCode}<button class="pair-code" type="button" title="Copy pairing code" onclick={copyPairCode}>{pairCode}<i class="ti {pairCopied ? 'ti-check' : 'ti-copy'}"></i></button>{/if}
-            <button class="primary-btn" type="button" onclick={createPairCode} disabled={privacyBusy || pairState === 'checking' || pairState === 'connected' || pairState === 'connecting'}>{pairState === 'connected' ? 'Connected' : pairState === 'connecting' ? 'Connecting…' : pairState === 'paired-offline' ? 'Reconnect' : pairState === 'outdated' ? 'Update extension' : 'Connect'}</button>
+            <button class="primary-btn" type="button" onclick={createPairCode} disabled={privacyBusy || pairState === 'checking' || pairState === 'connecting'}>{pairState === 'connecting' ? 'Connecting…' : extensionStatus?.pairedConnections ? 'Add another browser' : 'Connect browser'}</button>
             <button class="secondary-btn" type="button" onclick={revokeBrowsers} disabled={privacyBusy || (!extensionStatus?.paired && pairState !== 'connecting')}>Disconnect all</button>
           </div>
         </div>

@@ -463,7 +463,7 @@ public static class ApiHost
         {
             var code = apiSecurity.CreatePairCode();
             ctx.Response.ContentType = "application/json";
-            await ctx.Response.WriteAsync($$"""{"code":"{{code}}","expiresInSeconds":120}""");
+            await ctx.Response.WriteAsync($$"""{"code":"{{code}}","expiresInSeconds":120,"pairingRevision":{{apiSecurity.PairingRevision}}}""");
         });
 
         app.MapPost("/api/pair/exchange", async (HttpContext ctx) =>
@@ -1663,6 +1663,8 @@ public static class ApiHost
             var paired = apiSecurity.HasPairedExtension;
             json.WriteStartObject();
             json.WriteBoolean("paired", paired);
+            json.WriteNumber("pairedConnections", apiSecurity.PairedExtensionCount);
+            json.WriteNumber("pairingRevision", apiSecurity.PairingRevision);
             json.WriteBoolean("connected", paired && ageSeconds >= 0 && ageSeconds <= 75);
             json.WriteNumber("ageSeconds", ageSeconds);
             json.WriteString("browser", LiveStatusStore.LastExtensionBrowser);

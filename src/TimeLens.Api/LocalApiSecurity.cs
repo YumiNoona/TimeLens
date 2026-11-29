@@ -21,11 +21,13 @@ public sealed class LocalApiSecurity
     private DateTime _pairCodeExpiresUtc;
     private int _pairFailures;
     private string? _extensionTokenHash;
+    private long _pairingRevision;
 
     public LocalApiSecurity(string dbPath)
     {
         _dbPath = dbPath;
         _extensionTokenHash = ReadSetting("firefox_pair_token_hash");
+        _ = long.TryParse(ReadSetting("extension_pair_revision"), out _pairingRevision);
     }
 
     public void IssueDashboardCookie(HttpContext context)
@@ -44,8 +46,13 @@ public sealed class LocalApiSecurity
     public bool IsDashboard(HttpContext context) =>
         FixedEquals(context.Request.Cookies[DashboardCookieName], _dashboardToken);
 
-    public bool HasPairedExtension =>
-        !string.IsNullOrWhiteSpace(Volatile.Read(ref _extensionTokenHash));
+    public int PairedExtensionCount =>
+        (Volatile.Read(ref _extensionTokenHash) ?? string.Empty)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+
+    public long PairingRevision => Interlocked.Read(ref _pairingRevision);
+
+    public bool HasPairedExtension => PairedExtensionCount > 0;
 
     public bool IsExtension(HttpContext context)
     {
@@ -93,7 +100,10 @@ public sealed class LocalApiSecurity
                 .TakeLast(15).Append(tokenHash);
             var stored = string.Join(";", hashes);
             WriteSetting("firefox_pair_token_hash", stored);
+            var nextRevision = PairingRevision + 1;
+            WriteSetting("extension_pair_revision", nextRevision.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Volatile.Write(ref _extensionTokenHash, stored);
+            Interlocked.Exchange(ref _pairingRevision, nextRevision);
             return token;
         }
     }

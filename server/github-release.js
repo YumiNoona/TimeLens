@@ -54,7 +54,10 @@ function stableVersion(tagName) {
 }
 
 export function selectLatestRelease(releases, assetName = applicationAssetName()) {
-  const requiredAssets = [applicationAssetName(), installerAssetName(), assetName, 'SHA256SUMS.txt'];
+  const android = assetName === 'TimeLens-Android.apk' || assetName === 'TimeLens-Android.aab';
+  const requiredAssets = android
+    ? [assetName, 'SHA256SUMS.txt']
+    : [applicationAssetName(), installerAssetName(), assetName, 'SHA256SUMS.txt'];
   return releases
     .filter((candidate) => {
       const version = stableVersion(candidate.tag_name);

@@ -318,7 +318,7 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
             title = { Text("Enable app blocking?") },
             text = {
                 Text(
-                    "TimeLens uses Android Accessibility to detect app switches and cover selected apps. Website address-bar access is a separate opt-in. Nothing is sent off this phone. Android may ask you to allow restricted settings for a downloaded APK."
+                    "TimeLens uses Android Accessibility to detect app switches and cover selected apps. Website address-bar access is a separate opt-in. Online backup sends recorded usage only after you enable it in Settings. Android may ask you to allow restricted settings for a downloaded APK."
                 )
             },
             confirmButton = {

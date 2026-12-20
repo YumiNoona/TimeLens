@@ -17,6 +17,7 @@ internal class DailyReports(context: Context) {
     val folder get() = store.getString("folder", null)?.let(Uri::parse)
     val format get() = ReportFormat.valueOf(store.getString("format", "HTML")!!)
     val lastFile get() = store.getString("lastFile", null)
+    val lastUri get() = store.getString("lastUri", null)?.let(Uri::parse)
     val error get() = store.getString("error", null)
     val next get() = store.getString("next", null)?.let(LocalDate::parse)
 
@@ -41,7 +42,7 @@ internal class DailyReports(context: Context) {
             resolver.takePersistableUriPermission(uri, flags)
         }
         if (old != uri) {
-            store.edit().putString("folder", uri?.toString()).remove("lastFile")
+            store.edit().putString("folder", uri?.toString()).remove("lastFile").remove("lastUri")
                 .remove("error").remove("next").putBoolean("enabled", false).apply()
             if (old != null) runCatching { resolver.releasePersistableUriPermission(old, flags) }
             BackgroundTasks.setup(app)
@@ -67,9 +68,9 @@ internal class DailyReports(context: Context) {
                         val content = repo.dailyReport(date).render(type)
                         currentCoroutineContext().ensureActive()
                         if (tree != folder || (!manual && (!enabled || type != format))) return
-                        val file = write(tree, "TimeLens-${date}.${type.extension}", type.mime, content)
+                        val (file, uri) = write(tree, "TimeLens-${date}.${type.extension}", type.mime, content)
                         if (tree != folder) return
-                        val edit = store.edit().putString("lastFile", file).remove("error")
+                        val edit = store.edit().putString("lastFile", file).putString("lastUri", uri.toString()).remove("error")
                         if (enabled && (!manual || next == date)) {
                             edit.putString("next", date.plusDays(1).toString())
                         }
@@ -84,7 +85,7 @@ internal class DailyReports(context: Context) {
         }
     }
 
-    private fun write(tree: Uri, name: String, mime: String, body: String): String {
+    private fun write(tree: Uri, name: String, mime: String, body: String): Pair<String, Uri> {
         val resolver = app.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         // Create a new document. Never truncate an existing file belonging to the user.
@@ -97,10 +98,11 @@ internal class DailyReports(context: Context) {
             runCatching { DocumentsContract.deleteDocument(resolver, target) }
             throw e
         }
-        return runCatching {
+        val filename = runCatching {
             resolver.query(target, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
                 ?.use { if (it.moveToFirst()) it.getString(0) else null }
         }.getOrNull() ?: name
+        return filename to target
     }
 
     companion object {

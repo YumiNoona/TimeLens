@@ -18,6 +18,7 @@ import `in`.venusapp.timelens.data.DailyReports
 
 internal enum class SettingsPage(val title: String, val icon: ImageVector) {
     Lock("App lock", Icons.Outlined.Lock),
+    Online("Online backup", Icons.Outlined.CloudUpload),
     Reports("Daily reports", Icons.Outlined.InsertChartOutlined),
     Appearance("Appearance", Icons.Outlined.Palette),
     Goals("Daily goals", Icons.Outlined.Flag),
@@ -77,12 +78,14 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
         Item(SettingsPage.Goals, "Screen budget and productive categories")
     }
     Group("Device & data") {
-        Item(SettingsPage.Access, "Usage access and accessibility")
+        Item(SettingsPage.Access, "Apps, websites, notifications and storage")
         DividerLine()
         Item(SettingsPage.Protection, "Blocking PIN and removal settings")
         DividerLine()
         Item(SettingsPage.Privacy, "Pauses, exclusions and websites")
         DividerLine()
         Item(SettingsPage.Storage, "Archive, export, restore and delete")
+        DividerLine()
+        Item(SettingsPage.Online, "Optional private GitHub storage")
     }
 }

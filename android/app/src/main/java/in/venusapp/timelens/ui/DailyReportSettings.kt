@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import android.content.ClipData
+import android.content.Intent
 import android.content.SharedPreferences
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -92,6 +94,17 @@ internal fun DailyReportSettings(hasAccess: Boolean, onAccess: () -> Unit) {
             }
             problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             last?.let { Text("Last saved · $it", style = MaterialTheme.typography.bodyMedium) }
+            if (reports.lastUri != null) OutlinedButton(enabled = !busy, onClick = {
+                runCatching {
+                    val uri = reports.lastUri!!
+                    val mime = if (last?.endsWith(".json") == true) "application/json" else "text/html"
+                    val share = Intent(Intent.ACTION_SEND).setType(mime)
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    share.clipData = ClipData.newRawUri("TimeLens report", uri)
+                    context.startActivity(Intent.createChooser(share, "Share daily report"))
+                }.onFailure { message = "Could not share the report. Save a new report and try again." }
+            }, modifier = Modifier.fillMaxWidth()) { Text("Share last report") }
             TextButton(enabled = !busy, onClick = { reports.selectFolder(null) },
                 modifier = Modifier.fillMaxWidth()) { Text("Disconnect folder") }
         }

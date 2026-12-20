@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 2.0.1 uses build code 80709. No account, cloud backend or Internet permission is required.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 2.0.2 uses build code 80710. Tracking works offline. Optional online backups use your own private GitHub repository.
 
 ## Features
 
@@ -19,9 +19,17 @@ Native local activity tracking for Android 10+, with Today, Apps, History, Block
 - Reports show recorded app and website sessions, hourly activity, blocks and completed focus sessions. Website time overlaps app time. Tracking gaps and disabled permissions can leave totals incomplete. The JSON restore flow restores app sessions only.
 - Pick a private folder. Reports stay readable outside the app and survive removal of the app or local history. A cloud storage provider may sync them. Disconnect the folder to stop scheduled saves and release access.
 
+## Permissions and online backup
+
+Settings → Permissions contains usage access, Accessibility, website tracking consent, notifications, battery settings, focus alarms and links to report-folder and removal-protection access. Sharing uses the Android share sheet.
+
+Settings → Online backup is off by default. Connect your own private GitHub repository using a fine-grained token limited to that repository with Contents read/write. The app checks repository privacy before uploading and stores the token encrypted using Android Keystore. Automatic uploads begin with today after the day ends. Back up yesterday now performs an immediate upload.
+
+Backups contain daily app and website usage reports, not rules, preferences or PINs. JSON restore imports app activity only. Reports are readable by repository collaborators. Disconnecting removes the local token and stops new uploads. Uploaded reports and Git history remain in the repository.
+
 ## Install
 
-Use the signed APK from the [Android 2.0.1 release](https://github.com/YumiNoona/TimeLens/releases/tag/v2.0.1). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
+Use the signed APK from the [Android 2.0.2 release](https://github.com/YumiNoona/TimeLens/releases/tag/v2.0.2). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
 
 Website time overlaps browser app time. Hidden bars, unsupported versions and OEM restrictions can leave gaps; private tabs can be observed if their browser exposes an address bar. The app reads known address controls, not passwords, page contents, URL paths or queries. Android does not collect global input counts or offer Windows media detail, and it does not pair/sync with the PC app.
 

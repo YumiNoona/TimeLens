@@ -54,23 +54,8 @@ internal fun SettingsScreen(
             null -> SettingsMenu(openPage)
             SettingsPage.Lock -> AppLockSettings()
             SettingsPage.Reports -> DailyReportSettings(state.day?.hasAccess == true, onAccess)
-            SettingsPage.Access -> {
-                SettingsGroup("Permissions & device health") {
-                    PermissionRow(
-                        "Usage access",
-                        state.day?.hasAccess == true,
-                        "Read local foreground activity",
-                        onAccess,
-                    )
-                    PermissionRow(
-                        "App blocking",
-                        AppBlockService.connected,
-                        "Optional Accessibility service",
-                    ) {
-                        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    }
-                }
-            }
+            SettingsPage.Access -> PermissionSettings(model, ::guard, openPage)
+            SettingsPage.Online -> OnlineBackupSettings()
             SettingsPage.Appearance -> {
                 SettingsGroup("Display options") {
                     SettingSwitch(
@@ -421,7 +406,7 @@ internal fun SettingsScreen(
 }
 
 @Composable
-private fun PermissionRow(
+internal fun PermissionRow(
     title: String,
     enabled: Boolean,
     description: String,

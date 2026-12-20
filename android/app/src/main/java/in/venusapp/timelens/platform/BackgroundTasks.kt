@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import `in`.venusapp.timelens.MainActivity
 import `in`.venusapp.timelens.R
+import `in`.venusapp.timelens.data.OnlineBackup
 import `in`.venusapp.timelens.data.DailyReports
 import `in`.venusapp.timelens.data.Preferences
 import `in`.venusapp.timelens.data.UsageRepository
@@ -20,7 +21,7 @@ object BackgroundTasks {
     fun setup(context: Context) {
         val prefs = Preferences(context)
         val jobs = context.getSystemService(JobScheduler::class.java)
-        if (prefs.backgroundArchive || DailyReports(context).enabled) {
+        if (prefs.backgroundArchive || DailyReports(context).enabled || OnlineBackup(context).enabled) {
             if (jobs.getPendingJob(ARCHIVE_JOB) == null)
                 jobs.schedule(
                     JobInfo.Builder(
@@ -134,6 +135,7 @@ class ArchiveJobService : JobService() {
                         UsageRepository(applicationContext, prefs).use { it.forceArchive() }
                     BackgroundTasks.finishFocus(applicationContext)
                     DailyReports(applicationContext).runDue()
+                    OnlineBackup(applicationContext).runDue()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

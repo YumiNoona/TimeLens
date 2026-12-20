@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import `in`.venusapp.timelens.data.AppLock
+import `in`.venusapp.timelens.data.OnlineBackup
 import `in`.venusapp.timelens.data.DailyReports
 import `in`.venusapp.timelens.platform.BackgroundTasks
 import `in`.venusapp.timelens.ui.*
@@ -59,7 +60,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch(Dispatchers.IO) { DailyReports(applicationContext).runDue() }
+        lifecycleScope.launch(Dispatchers.IO) {
+            DailyReports(applicationContext).runDue()
+            OnlineBackup(applicationContext).runDue()
+        }
     }
 
     override fun onDestroy() {

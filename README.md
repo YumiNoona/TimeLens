@@ -70,7 +70,7 @@ Activity is stored locally on the device where it was collected. There is no req
 
 On Windows, keyboard and mouse statistics are aggregate counts—not a recording of what you type. Privacy exclusions, title controls and recording pauses help limit new collection. Optional offline work is disabled until you enable it in Settings.
 
-Android uses permissions you explicitly grant for usage insights and optional blocking/browser integration. The app does not request Internet access. History leaves the device when you choose to export or share it.
+Android uses permissions you explicitly grant for usage insights and optional blocking/browser integration. Optional online backup sends daily usage reports to your private GitHub repository after you enable it. You can also export or share activity yourself.
 
 Blocking is a personal focus aid. Personal-phone removal protection adds a confirmation step; Android-enforced uninstall policies require an authorized managed-device role. Available controls and permission requirements differ by platform.
 

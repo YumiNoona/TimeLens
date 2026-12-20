@@ -15,6 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TimeLens.Tracking.Tests" />
     <ProjectReference Include="..\TimeLens.Core\TimeLens.Core.csproj" />
   </ItemGroup>
 

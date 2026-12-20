@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 2.0.2 uses build code 80710. Tracking works offline. Optional online backups use your own private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 1.0.0 uses build code 80711. Tracking works offline. Optional online backups use your own private GitHub repository.
 
 ## Features
 
@@ -29,7 +29,7 @@ Backups contain daily app and website usage reports, not rules, preferences or P
 
 ## Install
 
-Use the signed APK from the [Android 2.0.2 release](https://github.com/YumiNoona/TimeLens/releases/tag/v2.0.2). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
+Use the signed APK from the [Android 1.0.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v1.0.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
 
 Website time overlaps browser app time. Hidden bars, unsupported versions and OEM restrictions can leave gaps; private tabs can be observed if their browser exposes an address bar. The app reads known address controls, not passwords, page contents, URL paths or queries. Android does not collect global input counts or offer Windows media detail, and it does not pair/sync with the PC app.
 
@@ -45,4 +45,4 @@ Use JDK 17+, SDK platform 36 and Build Tools 35.0.0. From this directory:
 
 Set the untracked signing.properties fields storeFile, storePassword, keyAlias and keyPassword for a signed release. Keep the keystore and credentials outside Git. APKs are optimized and non-debuggable; the AAB is signed with the same identity. Without local signing, CI builds unsigned validation artifacts and does not publish them as installable releases.
 
-Run :app:connectedDebugAndroidTest only on a dedicated test emulator: tests modify their test installation's data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Version 2.0.0 uses the package `com.veilafk.timelens` and a new signing key. It installs alongside 1.0.0. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
+Run :app:connectedDebugAndroidTest only on a dedicated test emulator: tests modify their test installation's data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. The fresh 1.0.0 release uses package `com.veilafk.timelens` and retains the signing key from 2.x. Its increasing build code updates 2.x in place. The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.

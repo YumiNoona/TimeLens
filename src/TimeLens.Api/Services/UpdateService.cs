@@ -91,10 +91,13 @@ public sealed class UpdateService : IDisposable
                 "TimeLens", "updates");
             Directory.CreateDirectory(updateDirectory);
             var stagedPath = Path.Combine(updateDirectory, $"TimeLens-{manifest.Version}.exe");
-            temporaryPath = stagedPath + ".new";
+            temporaryPath = stagedPath + $".{Guid.NewGuid():N}.new";
 
+            using var downloadDeadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            downloadDeadline.CancelAfter(TimeSpan.FromMinutes(5));
+            var downloadToken = downloadDeadline.Token;
             using (var response = await _httpClient.GetAsync(
-                manifest.DownloadUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken))
+                manifest.DownloadUri, HttpCompletionOption.ResponseHeadersRead, downloadToken))
             {
                 response.EnsureSuccessStatusCode();
                 if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
@@ -102,11 +105,12 @@ public sealed class UpdateService : IDisposable
                 if (response.Content.Headers.ContentLength is > MaximumDownloadBytes)
                     throw new InvalidDataException("The update is larger than the supported limit.");
 
-                await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var source = await response.Content.ReadAsStreamAsync(downloadToken);
                 await using var destination = new FileStream(
                     temporaryPath, FileMode.Create, FileAccess.Write, FileShare.None,
                     81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
-                await source.CopyToAsync(destination, cancellationToken);
+                await UpdateDownload.CopyAsync(source, destination,
+                    manifest.Size > 0 ? manifest.Size : MaximumDownloadBytes, downloadToken);
             }
 
             var fileInfo = new FileInfo(temporaryPath);
@@ -161,10 +165,17 @@ public sealed class UpdateService : IDisposable
         if (!Uri.TryCreate(_feedUrl, UriKind.Absolute, out var feedUri) || feedUri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("The update feed must use HTTPS.");
 
-        using var response = await _httpClient.GetAsync(feedUri, cancellationToken);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        using var response = await _httpClient.GetAsync(feedUri, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
         response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        if (response.RequestMessage?.RequestUri?.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidDataException("The update feed did not use HTTPS.");
+        await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
+        using var buffer = new MemoryStream();
+        await UpdateDownload.CopyAsync(stream, buffer, 64 * 1024, deadline.Token);
+        buffer.Position = 0;
+        using var document = await JsonDocument.ParseAsync(buffer, cancellationToken: deadline.Token);
         var root = document.RootElement;
         var version = root.GetProperty("version").GetString() ?? "";
         var downloadUrl = root.GetProperty("downloadUrl").GetString() ?? "";

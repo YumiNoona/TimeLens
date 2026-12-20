@@ -93,6 +93,7 @@ class NavigationRegressionTest {
     @Test
     fun destinationsKeepSeparateScrollAndSavedSearch() {
         compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithText("Storage & backup").performScrollTo().performClick()
         compose.onNodeWithText("Delete all saved phone activity").performScrollTo()
         val settings = scroll(4)
         compose.onNodeWithContentDescription("Apps", useUnmergedTree = true).performClick()

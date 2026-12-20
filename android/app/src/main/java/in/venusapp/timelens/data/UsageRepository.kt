@@ -104,6 +104,16 @@ class UsageRepository(private val context: Context, val preferences: Preferences
             DayUsage(date, sessions, apps, access)
         }
 
+    internal fun dailyReport(date: LocalDate): DailyReport = synchronized(ActivityStore.lock) {
+        val zone = ZoneId.systemDefault()
+        val from = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val until = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val day = load(date)
+        val (blocks, focus) = store.dailyCounts(from, until)
+        val sites = UsageLedger.subtract(websites(date, 1), preferences.pausedSpans)
+        DailyReport(day, sites, blocks, focus, zone)
+    }
+
     fun installedApps(): List<InstalledApp> =
         context.packageManager
             .queryIntentActivities(

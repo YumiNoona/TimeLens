@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -19,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -67,6 +70,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
     val state by model.state.collectAsStateWithLifecycle()
     val prefs = model.preferences
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // Preferences are not Snapshot state: explicitly observe the edit revision at this scope.
     val theme = remember(state.revision) { prefs.theme }
     val display =
@@ -81,12 +85,19 @@ fun TimeLensApp(model: AppModel = viewModel()) {
     fun navigate(index: Int) {
         focusManager.clearFocus()
         if (page == 2) historyDate = state.date.toString()
+        if (page == 4 && index == 4) settingsPage = null
         page = index
         val date =
             if (index == 2) java.time.LocalDate.parse(historyDate) else java.time.LocalDate.now()
         model.refreshIfStale(date)
     }
-    BackHandler(page != 0) { navigate(0) }
+    fun settingsHome() {
+        focusManager.clearFocus()
+        settingsPage = null
+    }
+    BackHandler(page != 0) {
+        if (page == 4 && settingsPage != null) settingsHome() else navigate(0)
+    }
     LaunchedEffect(page) { model.setHistoryVisible(page == 2) }
     ThemeReveal(onChange = model::setTheme) { changeTheme ->
         MaterialTheme(
@@ -283,7 +294,15 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                     topBar = {
                         TopAppBar(
                             title = {
-                                Text(Pages[page].title, style = MaterialTheme.typography.titleLarge)
+                                val title = if (page == 4) settingsPage?.title else null
+                                Text(title ?: Pages[page].title, style = MaterialTheme.typography.titleLarge)
+                            },
+                            navigationIcon = {
+                                if (page == 4 && settingsPage != null) {
+                                    IconButton(onClick = ::settingsHome) {
+                                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back to settings")
+                                    }
+                                }
                             },
                             actions = {
                                 IconButton(
@@ -305,22 +324,22 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                             NavigationBar(containerColor = scheme.surface) {
                                 Pages.forEachIndexed { index, item ->
                                     NavigationBarItem(
+                                        modifier = Modifier.semantics { contentDescription = item.title },
                                         selected = page == index,
                                         onClick = { navigate(index) },
                                         icon = {
                                             Icon(
                                                 if (page == index) item.selectedIcon else item.icon,
-                                                item.title,
+                                                null,
                                             )
                                         },
                                         colors =
                                             NavigationBarItemDefaults.colors(
-                                                indicatorColor =
-                                                    androidx.compose.ui.graphics.Color.Transparent,
+                                                indicatorColor = scheme.surfaceContainerHigh,
                                                 selectedIconColor = scheme.onSurface,
                                                 unselectedIconColor = scheme.onSurfaceVariant,
                                             ),
-                                        alwaysShowLabel = false,
+                                        label = { Text(item.title, maxLines = 1) },
                                     )
                                 }
                             }
@@ -331,6 +350,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                             NavigationRail {
                                 Pages.forEachIndexed { index, item ->
                                     NavigationRailItem(
+                                        modifier = Modifier.semantics { contentDescription = item.title },
                                         selected = page == index,
                                         onClick = { navigate(index) },
                                         icon = {
@@ -354,7 +374,8 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                             // never
                             // inserts an item before this content or changes its composition
                             // identity.
-                            pageStates.SaveableStateProvider(page) {
+                            val pageKey: Any = if (page == 4) "settings-${settingsPage?.name}" else page
+                            pageStates.SaveableStateProvider(pageKey) {
                                 if (page == 1) {
                                     AppsScreen(
                                         state,
@@ -427,6 +448,8 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                                             4 ->
                                                 SettingsScreen(
                                                     model,
+                                                    page = settingsPage,
+                                                    openPage = { settingsPage = it },
                                                     onAccess = {
                                                         openSetting(
                                                             Settings.ACTION_USAGE_ACCESS_SETTINGS

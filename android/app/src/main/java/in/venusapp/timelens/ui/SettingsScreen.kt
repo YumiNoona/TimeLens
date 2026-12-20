@@ -3,7 +3,6 @@ package `in`.venusapp.timelens.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +26,8 @@ import kotlinx.coroutines.*
 @Composable
 internal fun SettingsScreen(
     model: AppModel,
+    page: SettingsPage?,
+    openPage: (SettingsPage) -> Unit,
     onAccess: () -> Unit,
     onExport: (Boolean, Int) -> Unit,
     onImport: () -> Unit,
@@ -36,6 +37,7 @@ internal fun SettingsScreen(
     val prefs = model.preferences
     val context = LocalContext.current
     var budget by rememberSaveable { mutableStateOf(prefs.budget.toString()) }
+    var deleteSites by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var range by rememberSaveable { mutableIntStateOf(1) }
     var pinSetup by remember { mutableStateOf(false) }
@@ -47,251 +49,283 @@ internal fun SettingsScreen(
         runCatching { context.startActivity(Intent(action, data)) }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        SectionTitle(
-            "Make it feel like yours.",
-            "Appearance, tracking, privacy and protection in one place.",
-        )
-        SettingsGroup("Permissions & device health") {
-            PermissionRow(
-                "Usage access",
-                state.day?.hasAccess == true,
-                "Read local foreground activity",
-                onAccess,
-            )
-            PermissionRow(
-                "App blocking",
-                AppBlockService.connected,
-                "Optional Accessibility service",
-            ) {
-                open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            }
-        }
-        SettingsGroup("Appearance") {
-            SettingSwitch(
-                "Grayscale icons",
-                "On: gray app icons. Off: original app colors.",
-                prefs.grayIcons,
-                { value ->
-                    model.edit(refreshActivity = false) { it.preferences.grayIcons = value }
-                },
-            )
-            SettingSwitch(
-                "Compact cards",
-                "Fit more on the screen",
-                prefs.compact,
-                { value -> model.edit(refreshActivity = false) { it.preferences.compact = value } },
-            )
-            SettingSwitch(
-                "24-hour clock",
-                "Use 00:00–23:59 in timelines",
-                prefs.use24Hour,
-                { value ->
-                    model.edit(refreshActivity = false) { it.preferences.use24Hour = value }
-                },
-            )
-            SettingSwitch(
-                "Show seconds",
-                "Detailed durations in cards and app views",
-                prefs.showSeconds,
-                { value ->
-                    model.edit(refreshActivity = false) { it.preferences.showSeconds = value }
-                },
-            )
-        }
-        SettingsGroup("Dashboard") { DashboardSettings(model) }
-        SettingsGroup("Protection & removal") {
-            ProtectionPanel(model, ::guard)
-        }
-        SettingsGroup("Tracking & storage") {
-            SettingSwitch(
-                "Background archival",
-                "Android schedules a local import about every 15 minutes; battery controls can defer it",
-                prefs.backgroundArchive,
-                { value -> model.edit { it.preferences.backgroundArchive = value } },
-            )
-            Text(
-                if (prefs.lastArchive > 0) "Last saved: ${timeLabel(prefs.lastArchive)}"
-                else "No successful archive yet",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedButton(onClick = { model.archiveNow() }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Sync, null)
-                Spacer(Modifier.width(10.dp))
-                Text("Archive recent activity now")
-            }
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(7, 30, 90, 365).forEach { value ->
-                    FilterChip(
-                        prefs.retention == value,
-                        onClick = { model.edit { it.preferences.retention = value } },
-                        label = { Text("${value} days") },
+    Column(verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 18.dp)) {
+        when (page) {
+            null -> SettingsMenu(openPage)
+            SettingsPage.Lock -> AppLockSettings()
+            SettingsPage.Reports -> DailyReportSettings(state.day?.hasAccess == true, onAccess)
+            SettingsPage.Access -> {
+                SettingsGroup("Permissions & device health") {
+                    PermissionRow(
+                        "Usage access",
+                        state.day?.hasAccess == true,
+                        "Read local foreground activity",
+                        onAccess,
                     )
+                    PermissionRow(
+                        "App blocking",
+                        AppBlockService.connected,
+                        "Optional Accessibility service",
+                    ) {
+                        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    }
                 }
             }
-            Text(
-                "Retention limits TimeLens’s local archive. Android may discard source events earlier.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        SettingsGroup("Daily goals & categories") {
-            OutlinedTextField(
-                budget,
-                { budget = it.filter(Char::isDigit).take(4) },
-                label = { Text("Daily screen budget · 15–1440 minutes") },
-                keyboardOptions =
-                    KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                keyboardActions = dismissKeyboardActions(),
-                isError = budget.toIntOrNull()?.let { it in 15..1440 } != true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Button(
-                enabled = budget.toIntOrNull()?.let { it in 15..1440 } == true,
-                onClick = { model.edit { it.preferences.budget = budget.toInt() } },
-            ) {
-                Text("Save daily budget")
+            SettingsPage.Appearance -> {
+                SettingsGroup("Display options") {
+                    SettingSwitch(
+                        "Grayscale icons",
+                        "Use monochrome app icons",
+                        prefs.grayIcons,
+                        { value ->
+                            model.edit(refreshActivity = false) { it.preferences.grayIcons = value }
+                        },
+                    )
+                    SettingSwitch(
+                        "Compact cards",
+                        "Fit more on the screen",
+                        prefs.compact,
+                        { value -> model.edit(refreshActivity = false) { it.preferences.compact = value } },
+                    )
+                    SettingSwitch(
+                        "24-hour clock",
+                        "Use 00:00–23:59 in timelines",
+                        prefs.use24Hour,
+                        { value ->
+                            model.edit(refreshActivity = false) { it.preferences.use24Hour = value }
+                        },
+                    )
+                    SettingSwitch(
+                        "Show seconds",
+                        "Detailed durations in cards and app views",
+                        prefs.showSeconds,
+                        { value ->
+                            model.edit(refreshActivity = false) { it.preferences.showSeconds = value }
+                        },
+                    )
+                }
+                SettingsGroup("Dashboard") { DashboardSettings(model) }
             }
-            Text("Productive categories", fontWeight = FontWeight.Medium)
-            Text(
-                "Your choices define the focus score. There is no universal productive app list.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Preferences.categories.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { name ->
-                        FilterChip(
-                            name in prefs.productiveCategories,
-                            onClick = {
+            SettingsPage.Goals -> {
+                SettingsGroup("Daily goals & categories") {
+                    OutlinedTextField(
+                        budget,
+                        { budget = it.filter(Char::isDigit).take(4) },
+                        label = { Text("Daily screen budget · 15–1440 minutes") },
+                        keyboardOptions =
+                            KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                        keyboardActions = dismissKeyboardActions(),
+                        isError = budget.toIntOrNull()?.let { it in 15..1440 } != true,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Button(
+                        enabled = budget.toIntOrNull()?.let { it in 15..1440 } == true,
+                        onClick = { model.edit { it.preferences.budget = budget.toInt() } },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                        Text("Save daily budget")
+                    }
+                    Text("Productive categories", fontWeight = FontWeight.Medium)
+                    Text(
+                        "Your choices define the focus score. There is no universal productive app list.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Preferences.categories.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { name ->
+                                FilterChip(
+                                    name in prefs.productiveCategories,
+                                    onClick = {
+                                        model.edit {
+                                            it.preferences.productiveCategories =
+                                                if (name in prefs.productiveCategories)
+                                                    prefs.productiveCategories - name
+                                                else prefs.productiveCategories + name
+                                        }
+                                    },
+                                    label = { Text(name) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            SettingsPage.Privacy -> {
+                SettingsGroup("Privacy & exclusions") {
+                    Text(
+                        if (prefs.websiteTracking) "Website tracking is on" else "Website tracking is off",
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        "Manage website tracking in Block → Web.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (prefs.websiteTracking)
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                            onClick = { guard { model.edit { it.preferences.websiteTracking = false } } }
+                        ) {
+                            Text("Turn website tracking off")
+                        }
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        onClick = { guard { deleteSites = true } },
+                    ) {
+                        Text("Delete saved website history")
+                    }
+                    val paused = prefs.pauseTrackingUntil > System.currentTimeMillis()
+                    Text(
+                        if (paused) "Tracking is paused" else "Tracking is active",
+                        fontWeight = FontWeight.Medium,
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            guard {
                                 model.edit {
-                                    it.preferences.productiveCategories =
-                                        if (name in prefs.productiveCategories)
-                                            prefs.productiveCategories - name
-                                        else prefs.productiveCategories + name
+                                    if (paused) it.preferences.resumeTracking()
+                                    else it.preferences.pauseTracking(30)
+                                    it.forceArchive()
                                 }
-                            },
-                            label = { Text(name) },
-                            modifier = Modifier.weight(1f),
-                        )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (paused) "Resume tracking" else "Pause tracking for 30 minutes")
+                    }
+                    Text(
+                        "Paused intervals are removed from later imports too. Exclude an app from its details card to erase its saved activity.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    prefs.excluded.sorted().forEach { app ->
+                        TextButton(onClick = { model.edit { it.preferences.restore(app) } }) {
+                            Text("Restore: ${state.installed.firstOrNull {it.app==app}?.label ?: app}")
+                        }
                     }
                 }
             }
-        }
-        SettingsGroup("Privacy & exclusions") {
-            Text(
-                if (prefs.websiteTracking) "Website tracking is on" else "Website tracking is off",
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                "Manage website consent and browser support in Block → Websites.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            if (prefs.websiteTracking)
-                TextButton(
-                    onClick = { guard { model.edit { it.preferences.websiteTracking = false } } }
-                ) {
-                    Text("Turn website tracking off")
-                }
-            TextButton(
-                onClick = {
-                    guard { model.edit { SiteStore(context).use { sites -> sites.clear() } } }
-                }
-            ) {
-                Text("Delete saved website history")
-            }
-            val paused = prefs.pauseTrackingUntil > System.currentTimeMillis()
-            Text(
-                if (paused) "Tracking is paused" else "Tracking is active",
-                fontWeight = FontWeight.Medium,
-            )
-            OutlinedButton(
-                onClick = {
-                    model.edit {
-                        if (paused) it.preferences.resumeTracking()
-                        else it.preferences.pauseTracking(30)
-                        it.forceArchive()
+            SettingsPage.Protection -> {
+                SettingsGroup("Blocking PIN") {
+                    Button(
+                        onClick = { guard { pinSetup = true } },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.Lock, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text(if (prefs.pinHash.isEmpty()) "Set a blocking PIN" else "Change blocking PIN")
                     }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (paused) "Resume tracking" else "Pause tracking for 30 minutes")
-            }
-            Text(
-                "Paused intervals are removed from later imports too. Exclude an app from its details card to erase its saved activity.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            prefs.excluded.sorted().forEach { app ->
-                TextButton(onClick = { model.edit { it.preferences.restore(app) } }) {
-                    Text("Restore: ${state.installed.firstOrNull {it.app==app}?.label ?: app}")
-                }
-            }
-        }
-        SettingsGroup("Blocking PIN") {
-            OutlinedButton(
-                onClick = { guard { pinSetup = true } },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.Lock, null)
-                Spacer(Modifier.width(10.dp))
-                Text(if (prefs.pinHash.isEmpty()) "Set a blocking PIN" else "Change blocking PIN")
-            }
-            if (prefs.pinHash.isNotEmpty())
-                TextButton(onClick = { guard { model.edit { it.preferences.pinHash = "" } } }) {
-                    Text("Remove PIN")
-                }
-            Text(
-                "The PIN protects TimeLens blocking controls and pause actions. Android system settings remain available for recovery.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        SettingsGroup("Export app activity") {
-            Text(
-                "Ends on ${state.date}. JSON and CSV contain app activity; website observations are stored separately. Files contain private activity; choose where to save them.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                listOf(1, 7, 30, 90).forEach { value ->
-                    FilterChip(
-                        range == value,
-                        onClick = { range = value },
-                        label = { Text(if (value == 1) "Selected day" else "${value} days") },
+                    if (prefs.pinHash.isNotEmpty())
+                        TextButton(onClick = { guard { model.edit { it.preferences.pinHash = "" } } }) {
+                            Text("Remove PIN")
+                        }
+                    Text(
+                        "This PIN guards blocking rules and pause actions. Use App lock to protect the entire app.",
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(
-                    enabled = exportEnabled,
-                    onClick = { onExport(true, range) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Save JSON")
-                }
-                OutlinedButton(
-                    enabled = exportEnabled,
-                    onClick = { onExport(false, range) },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Save CSV")
+                SettingsGroup("Protection & removal") {
+                    ProtectionPanel(model, ::guard)
                 }
             }
-        }
-        OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.Restore, null)
-            Spacer(Modifier.width(10.dp))
-            Text("Restore Android JSON export")
-        }
-        OutlinedButton(onClick = { guard { delete = true } }, modifier = Modifier.fillMaxWidth()) {
-            Text("Delete all saved phone activity", color = MaterialTheme.colorScheme.error)
+            SettingsPage.Storage -> {
+                SettingsGroup("Tracking & storage") {
+                    SettingSwitch(
+                        "Background archival",
+                        "Android schedules a local import about every 15 minutes; battery controls can defer it",
+                        prefs.backgroundArchive,
+                        { value -> model.edit { it.preferences.backgroundArchive = value } },
+                    )
+                    Text(
+                        if (prefs.lastArchive > 0) "Last saved: ${timeLabel(prefs.lastArchive)}"
+                        else "No successful archive yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(onClick = { model.archiveNow() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Icon(Icons.Outlined.Sync, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Archive recent activity now")
+                    }
+                    Text("Keep activity for", style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(7, 30, 90, 365).forEach { value ->
+                            FilterChip(
+                                prefs.retention == value,
+                                onClick = { model.edit { it.preferences.retention = value } },
+                                label = { Text("${value} days") },
+                            )
+                        }
+                    }
+                    Text(
+                        "This only affects history inside TimeLens. Saved reports stay in your folder.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                SettingsGroup("Export app activity") {
+                    Text(
+                        "Ends on ${state.date}. JSON and CSV contain app activity; website observations are stored separately. Files contain private activity; choose where to save them.",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(1, 7, 30, 90).forEach { value ->
+                            FilterChip(
+                                range == value,
+                                onClick = { range = value },
+                                label = { Text(if (value == 1) "Selected day" else "${value} days") },
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(
+                            enabled = exportEnabled,
+                            onClick = { onExport(true, range) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Save JSON")
+                        }
+                        OutlinedButton(
+                            enabled = exportEnabled,
+                            onClick = { onExport(false, range) },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Save CSV")
+                        }
+                    }
+                }
+                SettingsGroup("Restore & delete") {
+                    OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Icon(Icons.Outlined.Restore, null)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Restore Android JSON export")
+                    }
+                    OutlinedButton(onClick = { guard { delete = true } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                        Text("Delete all saved phone activity", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
         }
     }
+    if (deleteSites) AlertDialog(
+        onDismissRequest = { deleteSites = false },
+        title = { Text("Delete website history?") },
+        text = { Text("This clears recorded domains on this phone. Previously exported reports stay in your folder.") },
+        confirmButton = {
+            TextButton(onClick = {
+                model.edit { SiteStore(context).use { it.clear() } }
+                deleteSites = false
+            }) { Text("Delete history") }
+        },
+        dismissButton = { TextButton(onClick = { deleteSites = false }) { Text("Cancel") } },
+    )
     if (pending != null)
         PinChallenge(
             prefs,
@@ -314,7 +348,7 @@ internal fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         pin,
-                        { pin = it.filter(Char::isDigit).take(12) },
+                        { pin = it.filter { c -> c in '0'..'9' }.take(12) },
                         label = { Text("4–12 digit PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions =
@@ -326,7 +360,7 @@ internal fun SettingsScreen(
                     )
                     OutlinedTextField(
                         confirmation,
-                        { confirmation = it.filter(Char::isDigit).take(12) },
+                        { confirmation = it.filter { c -> c in '0'..'9' }.take(12) },
                         label = { Text("Confirm PIN") },
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions =
@@ -412,44 +446,19 @@ private fun PermissionRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TextButton(onClick = onOpen) { Text(if (enabled) "Manage" else "Enable") }
+        FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(if (enabled) "Manage" else "Enable") }
     }
 }
 
 @Composable
 internal fun SettingsGroup(titleText: String, content: @Composable ColumnScope.() -> Unit) {
-    var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(20.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Icon(
-                when (titleText) {
-                    "Appearance" -> Icons.Outlined.Palette
-                    "Dashboard" -> Icons.Outlined.Dashboard
-                    "Permissions & device health" -> Icons.Outlined.VerifiedUser
-                    "Tracking & storage" -> Icons.Outlined.Storage
-                    "Daily goals & categories" -> Icons.Outlined.Category
-                    "Privacy & exclusions" -> Icons.Outlined.PrivacyTip
-                    "Blocking PIN" -> Icons.Outlined.Lock
-                    "Protection & removal" -> Icons.Outlined.Security
-                    else -> Icons.Outlined.FileDownload
-                },
-                null,
-            )
-            Spacer(Modifier.width(14.dp))
-            Text(titleText, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Icon(
-                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                if (expanded) "Collapse $titleText" else "Expand $titleText",
-            )
+            Text(titleText, style = MaterialTheme.typography.titleMedium)
+            content()
         }
-        if (expanded)
-            Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                content = content,
-            )
     }
 }

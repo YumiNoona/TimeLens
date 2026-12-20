@@ -149,6 +149,16 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
             }
     }
 
+    fun dailyCounts(from: Long, until: Long): Pair<Int, Int> {
+        fun count(query: String) =
+            readableDatabase.rawQuery(query, arrayOf(from.toString(), until.toString())).use {
+                it.moveToFirst()
+                it.getInt(0)
+            }
+        return count("SELECT COUNT(*) FROM block_events WHERE at>=? AND at<?") to
+            count("SELECT COUNT(*) FROM focus_sessions WHERE completed=1 AND end>=? AND end<?")
+    }
+
     fun blockCount(from: Long): Int =
         readableDatabase
             .rawQuery("SELECT COUNT(*) FROM block_events WHERE at>=?", arrayOf(from.toString()))

@@ -25,20 +25,28 @@ jobs:
       - run: npm ci --prefix web
       - run: npm audit --prefix web --audit-level=high
       - run: npm run web:build
-      - name: Verify tag matches the application versions
+      - name: Verify release tag and select platform
+        id: release
         shell: pwsh
         run: |
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             [xml]$project = Get-Content src/TimeLens.TrayApp/TimeLens.TrayApp.csproj
             $version = [string]$project.Project.PropertyGroup.Version
-            if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Release tag does not match the application version' }
+            $android = (Select-String -Path android/app/build.gradle.kts -Pattern '^\s*versionName = "([0-9]+\.[0-9]+\.[0-9]+)"').Matches.Groups[1].Value
+            if ($env:GITHUB_REF_NAME -ne "v$version") {
+              if (!$android -or $env:GITHUB_REF_NAME -ne "v$android") { throw 'Release tag must match the Windows or Android version' }
+              "android_only=true" >> $env:GITHUB_OUTPUT
+            }
           }
       - name: Install installer compiler
+        if: steps.release.outputs.android_only != 'true'
         run: choco install innosetup --version=6.7.1 --yes --no-progress
       - name: Build production Windows and browser packages
+        if: steps.release.outputs.android_only != 'true'
         shell: pwsh
         run: ./scripts/publish.ps1 -Config Release -OutputDirectory .artifacts/release
       - uses: actions/upload-artifact@v4
+        if: steps.release.outputs.android_only != 'true'
         with:
           name: Windows-and-browser-release-packages
           path: .artifacts/release/*

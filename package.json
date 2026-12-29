@@ -7,5 +7,8 @@
     "test:dotnet": "dotnet run --project tests/TimeLens.Startup.Tests -c Release && dotnet run --project tests/TimeLens.Tracking.Tests -c Release",
     "web:dev": "npm run dev --prefix web",
     "web:build": "npm run build --prefix web"
+  },
+  "dependencies": {
+    "@vercel/functions": "4.0.8"
   }
 }

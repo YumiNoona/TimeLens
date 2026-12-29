@@ -1,4 +1,4 @@
-# TimeLens and TimeJudge 3.0.0
+# TimeLens and TimeJudge 4.0.0
 
 Install **TimeLens-Android.apk** on each supervised Android phone. Install **TimeJudge.apk** on your own Android phone. Use one profile per device. Both apps work on Android 10 or newer. The family connection does not require Google accounts, Family Link or WhatsApp.
 
@@ -18,7 +18,11 @@ No manual approval messages are needed. Keep TimeJudge open until the child devi
 
 ## Location
 
-Location is optional and starts only from the sharing phone. Enable precise location and Android location services. Sharing can run with the display off for up to eight hours per session. Stop from the notification or Settings → Family. To start another location session, stop sharing and start it again on the child phone. Restart sharing manually after reboot or if Android stops the service. A parent cannot remotely switch on location.
+Location starts on the sharing phone and continues until stopped. To resume after the first unlock following reboot, enable **Resume after reboot** in Settings → Family with precise location and **Allow all the time**. Stop from the persistent notification or Family to cancel automatic restart. A parent cannot remotely enable location.
+
+In TimeJudge open **Places** to save the current point or use **History** to select a sample. Name it Home, School or another place. Choose a radius and arrivals, departures or both. Enable notifications and keep the place monitor running for background updates. A first reading establishes a baseline. A change takes two reliable fixes at least eight seconds apart. Missed updates can mean missed alerts.
+
+Each sharing phone keeps up to 144 samples over the last day. The parent can view recent samples and up to 60 arrival and departure events per child. Clearing history in TimeJudge clears the parent copy. Force-stop, revoked permissions or power controls can interrupt monitoring.
 
 TimeJudge shows the age and reported accuracy of each fix. Tap **Show map** for a map centered on the selected phone. Map tiles come from OpenStreetMap and reveal the surrounding area and the parent device IP to the tile provider. The map is hidden when the report or fix goes stale. Android power management, signal loss and indoor conditions can affect updates. Do not rely on the app for emergencies or proof of classroom attendance.
 

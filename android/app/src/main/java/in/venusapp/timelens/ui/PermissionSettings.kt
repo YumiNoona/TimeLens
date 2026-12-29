@@ -111,9 +111,11 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
     SettingsGroup("Family sharing") {
         val precise = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        PermissionRow("Precise location", precise, "Only during a visible TimeJudge session") {
+        PermissionRow("Precise location", precise, "Only while sharing with TimeJudge") {
             if (precise) appInfo() else openPage(SettingsPage.Family)
         }
+        PermissionRow("Background location", `in`.venusapp.timelens.platform.FamilyService.background(context),
+            "Optional · Resume after reboot") { appInfo() }
     }
     SettingsGroup("Device management") {
         val admin = remember(revision) { runCatching {

@@ -1,5 +1,5 @@
 #ifndef AppVersion
-#define AppVersion "3.0.0"
+#define AppVersion "4.0.0"
 #endif
 #ifndef AppSource
 #define AppSource "..\TimeLens.exe"

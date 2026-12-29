@@ -9,6 +9,7 @@ import android.location.*
 import android.os.*
 import androidx.core.app.ServiceCompat
 import family.Relay
+import family.Trail
 import java.time.LocalDate
 import kotlinx.coroutines.*
 import org.json.JSONArray
@@ -27,7 +28,7 @@ class FamilyService: Service(), LocationListener {
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val session=java.util.UUID.randomUUID().toString()
     @Volatile private var fix:Location?=null
-    @Volatile private var deadline=0L
+    private var receivedThrough=0L
     private var stats = JSONObject()
     private var loaded=0L
     private var lastStatus=""
@@ -38,6 +39,13 @@ class FamilyService: Service(), LocationListener {
             private set
         @Volatile var sharingLocation=false
             private set
+        fun background(c:Context) = c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PackageManager.PERMISSION_GRANTED
+        fun resume(c:Context) {
+            val s=c.getSharedPreferences("family",0)
+            if (!s.getBoolean("resume",false) || !s.contains("secret") || !allowed(c) || !background(c)) return
+            runCatching { c.startForegroundService(Intent(c,FamilyService::class.java).setAction("resume")) }
+                .onFailure { s.edit().putString("status","Open Family to resume sharing").apply() }
+        }
         fun allowed(c:Context):Boolean {
             val n=c.getSystemService(NotificationManager::class.java)
             return n.areNotificationsEnabled() && n.getNotificationChannel(CHANNEL)?.importance!=NotificationManager.IMPORTANCE_NONE
@@ -66,20 +74,23 @@ class FamilyService: Service(), LocationListener {
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop") {
+            state.edit().remove("resume").remove("trail").commit()
             state.getString("secret",null)?.let { key ->
                 CoroutineScope(Dispatchers.IO).launch { runCatching { Relay.exchange(key,false,null,true) } }
             }
         }
-        if(intent?.action!="start" || !allowed(this) ||
+        val resume = intent == null || intent.action == "resume"
+        val restart = resume && state.getBoolean("resume",false) && state.contains("secret") && background(this)
+        if((intent?.action!="start" && !restart) || !allowed(this) ||
             !(state.contains("secret") || state.contains("invite"))) {
             stopSelf()
             return START_NOT_STICKY
         }
-        if(active)return START_NOT_STICKY
+        if(active)return if(sharingLocation) START_STICKY else START_NOT_STICKY
         notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Family sharing",NotificationManager.IMPORTANCE_LOW))
-        sharingLocation=intent.getBooleanExtra("location",false) &&
+        sharingLocation=(restart || intent?.getBooleanExtra("location",false)==true) &&
             checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
-        deadline=SystemClock.elapsedRealtime()+8*3600000L
+        val persistent=sharingLocation && background(this) && (restart || intent?.getBooleanExtra("resume",false)==true)
         try {
             foreground()
             if(sharingLocation && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) {
@@ -92,14 +103,16 @@ class FamilyService: Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
+        state.edit().putBoolean("resume",persistent).apply()
         active=true
         scope.launch {
             var failures=0
             while(isActive && active) {
-                if(!allowed(this@FamilyService)) { stopSelf();break }
-                if(sharingLocation && (SystemClock.elapsedRealtime()>=deadline ||
+                if(!allowed(this@FamilyService)) { state.edit().remove("resume").apply();stopSelf();break }
+                if(sharingLocation && ((persistent && !background(this@FamilyService)) ||
                     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)){
                     withContext(Dispatchers.Main) {
+                        state.edit().remove("resume").remove("trail").apply()
                         sharingLocation=false
                         fix=null
                         locations.removeUpdates(this@FamilyService)
@@ -128,7 +141,7 @@ class FamilyService: Service(), LocationListener {
                 }
             }
         }
-        return START_NOT_STICKY
+        return if(persistent) START_STICKY else START_NOT_STICKY
     }
     private fun status(message:String) {
         if(!closed && message!=lastStatus && active) {
@@ -146,6 +159,12 @@ class FamilyService: Service(), LocationListener {
             val age=(SystemClock.elapsedRealtimeNanos()-point.elapsedRealtimeNanos)/1000000L
             if(age in 0..90000) data.put("fix",JSONObject().put("lat",point.latitude).put("lon",point.longitude)
                 .put("accuracy",point.accuracy.toInt()).put("at",now-age))
+        }
+        if(sharingLocation) {
+            val rows=Trail.record(state,data.optJSONObject("fix")?.let(Trail::point),now)
+            val last=rows.optJSONArray(rows.length()-1)?.optLong(0) ?: 0L
+            if(last>receivedThrough)data.put("trail",rows)
+            data.put("history",true)
         }
         UsageRepository(this,prefs).use { repo ->
             if(now-loaded !in 0..30000 || !repo.hasAccess()){
@@ -172,10 +191,13 @@ class FamilyService: Service(), LocationListener {
             data.put("rules",rules).put("stats",stats)
         }
         if(closed || !active || state.getString("secret",null)!=key)return 30000
+        // Keep limit control and the live fix available even for unusually long labels.
+        if(data.toString().toByteArray().size>17700)data.remove("trail")
         val peer=Relay.exchange(key,false,data)
         if(closed || !active || state.getString("secret",null)!=key)return 30000
         val seen=peer?.optLong("at") ?: 0L
         val watching=seen in now-45000..now+90000
+        receivedThrough=if(watching) peer?.optLong("through") ?: 0 else 0
         if(watching)state.edit().putLong("seen",now).apply()
         status(if(watching)"Connected to TimeJudge" else "Sharing on · Waiting for TimeJudge")
         val cmd=peer?.optJSONObject("change")
@@ -183,7 +205,7 @@ class FamilyService: Service(), LocationListener {
             applyChange(key,cmd)
             return 1000
         }
-        return if(watching) 5000 else 20000
+        return if(watching && peer?.optBoolean("background")!=true) 5000 else 20000
     }
     private fun applyChange(key:String,cmd:JSONObject) {
         synchronized(Relay) {

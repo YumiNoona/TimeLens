@@ -24,7 +24,7 @@ private fun tile(z:Int,x:Int,y:Int):Bitmap {
     val conn=URL("https://tile.openstreetmap.org/$z/$x/$y.png").openConnection()
     conn.connectTimeout=5000
     conn.readTimeout=7000
-    conn.setRequestProperty("User-Agent","TimeJudge/3.0 (+https://timelens.venusapp.in/privacy)")
+    conn.setRequestProperty("User-Agent","TimeJudge/4.0 (+https://timelens.venusapp.in/privacy)")
     return conn.getInputStream().use { requireNotNull(BitmapFactory.decodeStream(it)) }
 }
 

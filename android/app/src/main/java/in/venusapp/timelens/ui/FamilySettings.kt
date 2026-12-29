@@ -23,6 +23,15 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     var paired by remember { mutableStateOf(store.contains("secret")) }
     var active by remember { mutableStateOf(FamilyService.active) }
     var locate by remember { mutableStateOf(false) }
+    var resume by remember { mutableStateOf(false) }
+    var background by remember {mutableStateOf(FamilyService.background(c))}
+    val backgroundPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        background=it
+    }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        background=FamilyService.background(c)
+        onPauseOrDispose {}
+    }
     var code by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
@@ -44,6 +53,7 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     }
     fun stop(unpair:Boolean) {
         val secret=store.getString("secret",null)
+        store.edit().remove("resume").remove("trail").commit()
         c.stopService(Intent(c,FamilyService::class.java))
         locate=false
         if(unpair) {
@@ -60,7 +70,12 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
         Text(when {active -> status.ifBlank { "Connecting…" }; paired -> "Paired · Sharing off";else -> "Not paired"})
         Text("A paired parent sees today’s app totals, top apps, visits and limits. They can adjust existing allowances directly.")
         if(active) {
-            Text(if(FamilyService.sharingLocation)"Location is shared for up to 8 hours." else "Location off")
+            Text(when {
+                !FamilyService.sharingLocation -> "Location off"
+                store.getBoolean("resume",false) -> "Location on until stopped · Resumes after reboot"
+                else -> "Location on until stopped · Restart manually after reboot"
+            })
+            if(FamilyService.sharingLocation)Text("Your parent can see recent locations and receive place alerts.")
             Button({stop(false)}, Modifier.fillMaxWidth()) { Text("Stop sharing") }
         } else {
             if(!paired) {
@@ -68,16 +83,27 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
                 OutlinedTextField(code,{code=it.filterNot(Char::isWhitespace).take(24)},label={Text("Pairing code")},
                     visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
             }
-            SettingSwitch("Share live location", "Optional · Up to 8 hours per session",locate){
+            SettingSwitch("Share live location", "Until stopped · Includes recent history and place alerts",locate){
                 if(it && c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
                     permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
                 else locate=it
             }
-            Text("Sharing shows an ongoing notification. Stop there at any time. Restart sharing here after a reboot.")
+            if (locate) {
+                SettingSwitch("Resume after reboot","Restart after the first unlock",resume) { resume=it }
+                if(resume && !background) {
+                    Text("For automatic restart, open Permissions → Location and choose Allow all the time. You can leave restart off.")
+                    OutlinedButton({
+                        if(android.os.Build.VERSION.SDK_INT==29)backgroundPermission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                        else c.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:"+c.packageName)))
+                    }) { Text("Allow background location") }
+                }
+            }
+            Text("Use the ongoing notification to stop sharing at any time.")
             Button({
                 if(!FamilyService.allowed(c))notice="Allow notifications first in Permissions."
                 else confirm=true
-            },enabled=paired || code.length==24,modifier=Modifier.fillMaxWidth()){
+            },enabled=(paired || code.length==24) && (!locate || !resume || background),modifier=Modifier.fillMaxWidth()){
                 Text(if(paired)"Start sharing" else "Pair and start sharing")
             }
         }
@@ -88,13 +114,14 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     }
     if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Share with TimeJudge?")},
         text={Text("The paired parent can change your time limits and see your usage" +
-            (if(locate)" and precise location" else "") + ". Only pair with someone you trust. Stop from the sharing notification.")},
+            (if(locate)" and precise location until stopped. TimeJudge can save up to 24 hours of locations and send place alerts" else "") +
+            (if(locate && resume)". Sharing resumes after reboot" else "") + ". Only pair with someone you trust. Stop from the sharing notification.")},
         confirmButton={ TextButton({
             confirm=false
             runCatching {
                 if(!paired)Relay.begin(store,code)
                 store.edit().putString("status","Connecting…").apply()
-                c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate))
+                c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate).putExtra("resume",locate && resume))
                 code=""
                 notice=""
             }.onFailure { notice="Could not start sharing. Check the code and permissions." }

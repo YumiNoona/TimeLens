@@ -79,6 +79,7 @@ class ParentActivity:ComponentActivity(){
         unlocked=it.resultCode==RESULT_OK
     }
     override fun onStop() {
+        PlaceService.foreground=false
         unlocked=false
         super.onStop()
     }
@@ -111,7 +112,12 @@ class ParentActivity:ComponentActivity(){
         val scope=rememberCoroutineScope()
         fun ids()=store.getStringSet("children",emptySet()).orEmpty().sortedBy {store.getString(it,"")}
         var profiles by remember {mutableStateOf(ids())}
-        var selected by remember {mutableStateOf(profiles.firstOrNull())}
+        var selected by remember {mutableStateOf(intent.getStringExtra("profile")?.takeIf { it in profiles } ?: profiles.firstOrNull())}
+        DisposableEffect(Unit) {
+            PlaceService.foreground=true
+            if(store.getBoolean("alerts",false) && permitsAlerts() && !PlaceService.running) monitor(true)
+            onDispose { PlaceService.foreground=false }
+        }
         var add by remember {mutableStateOf(false)}
         var label by remember {mutableStateOf("")}
         var now by remember {mutableLongStateOf(System.currentTimeMillis())}
@@ -136,10 +142,11 @@ class ParentActivity:ComponentActivity(){
                                 pair.edit().remove("pending").apply()
                                 errors[id]="Change expired without confirmation. Check the limit before retrying."
                             }
-                            val message=JSONObject().put("at",at).put("change",pending[id])
+                            val message=PlaceBook.message(pair,at,false)
                             val data=withContext(Dispatchers.IO){Relay.exchange(key,true,message)}
                             if(data!=null && data.optLong("at") in at-120000..at+90000 &&
                                 data.optLong("at") >= (reports[id]?.optLong("at") ?: 0)){
+                                PlaceBook.receive(this@ParentActivity,id,key,data,System.currentTimeMillis())
                                 reports[id]=data
                                 if(cmd!=null && (data.optLong("ack")>=cmd.getLong("at") ||
                                     data.optString("session")!=cmd.optString("session"))){
@@ -188,6 +195,7 @@ class ParentActivity:ComponentActivity(){
                 val report=reports[id]
                 val paired=pair.contains("secret")
                 var deleting by remember {mutableStateOf(false)}
+                if(paired) PlacePanel(id,report,now)
                 if(!paired){
                     Text("Pair this phone",style=MaterialTheme.typography.titleLarge)
                     if(pair.getLong("until",0)>now) {
@@ -231,11 +239,12 @@ class ParentActivity:ComponentActivity(){
                     text={Text("Also stop sharing in TimeLens on the child’s phone. Applied daily limits stay in place.")},
                     confirmButton={TextButton({
                         val secret=pair.getString("secret",null)
-                        synchronized(Relay){pair.edit().clear().commit()}
+                        synchronized(PlaceBook){ synchronized(Relay){pair.edit().clear().commit()} }
                         if(secret!=null)scope.launch(Dispatchers.IO){runCatching {Relay.exchange(secret,true,null,true)}}
                         store.edit().remove(id).remove("report$id").remove("link$id")
                             .putStringSet("children",profiles.toSet()-id).apply()
                         profiles=ids()
+                        if(profiles.isEmpty())monitor(false)
                         selected=profiles.firstOrNull()
                         reports.remove(id)
                         pending.remove(id)

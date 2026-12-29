@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 3.0.0 uses build code 80719 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.0.0 uses build code 80720 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 
@@ -57,7 +57,7 @@ Backups contain daily app and website usage reports, not rules, preferences or P
 
 ## Install
 
-Use the signed APK from the [Android 3.0.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v3.0.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
+Use the signed APK from the [Android 4.0.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v4.0.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
 
 Website time overlaps browser app time. Hidden bars, unsupported versions and OEM restrictions can leave gaps; private tabs can be observed if their browser exposes an address bar. The app reads known address controls, not passwords, page contents, URL paths or queries. Optional click times and keyboard visibility estimates are described above. Android does not pair with the PC app.
 
@@ -73,7 +73,7 @@ Use JDK 17+, SDK platform 36 and Build Tools 35.0.0. From this directory:
 
 Set the untracked signing.properties fields storeFile, storePassword, keyAlias and keyPassword for a signed release. Keep the keystore and credentials outside Git. APKs are optimized and non-debuggable; the AAB is signed with the same identity. Without local signing, CI builds unsigned validation artifacts and does not publish them as installable releases.
 
-Run :app:connectedDebugAndroidTest only on a dedicated test emulator: tests modify their test installation's data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80719 uses the production package `com.veilafk.timelens` and the local TimeLens release key. The December GitHub APK uses another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
+Run :app:connectedDebugAndroidTest only on a dedicated test emulator: tests modify their test installation's data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80720 uses the production package `com.veilafk.timelens` and the local TimeLens release key. The December GitHub APK uses another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
 
 ### Phone time, calls and home widgets
 

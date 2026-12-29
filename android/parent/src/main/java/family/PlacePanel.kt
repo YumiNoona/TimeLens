@@ -102,7 +102,12 @@ import org.json.JSONArray
         }){Text("Clear")}},dismissButton={TextButton({clear=false}){Text("Cancel")}})
     selected?.let { p ->
         AlertDialog(onDismissRequest={selected=null},title={Text(PlaceBook.stamp(p.at))},
-            text={LocationMap(p.lat,p.lon)},confirmButton={TextButton({selected=null;history=false;save=p},enabled=p.accuracy<=100){Text("Save place")}},
+            text={
+                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    Text("%.5f, %.5f · ±%d m".format(java.util.Locale.US,p.lat,p.lon,p.accuracy))
+                    LocationMap(p.lat,p.lon)
+                }
+            },confirmButton={TextButton({selected=null;history=false;save=p},enabled=p.accuracy<=100){Text("Save place")}},
             dismissButton={TextButton({selected=null}){Text("Back")}})
     }
     save?.let { p ->

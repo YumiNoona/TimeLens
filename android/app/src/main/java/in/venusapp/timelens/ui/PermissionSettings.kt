@@ -108,6 +108,13 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
                 "Show incoming calls on the lock screen") { open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri) }
         }
     }
+    SettingsGroup("Family sharing") {
+        val precise = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        PermissionRow("Precise location", precise, "Only during a visible TimeJudge session") {
+            if (precise) appInfo() else openPage(SettingsPage.Family)
+        }
+    }
     SettingsGroup("Device management") {
         val admin = remember(revision) { runCatching {
             `in`.venusapp.timelens.platform.RemovalProtection(context).status()

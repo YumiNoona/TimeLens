@@ -54,7 +54,7 @@ function stableVersion(tagName) {
 }
 
 export function selectLatestRelease(releases, assetName = applicationAssetName()) {
-  const android = assetName === 'TimeLens-Android.apk' || assetName === 'TimeLens-Android.aab';
+  const android = assetName === 'TimeJudge.apk' || assetName === 'TimeLens-Android.apk' || assetName === 'TimeLens-Android.aab';
   const requiredAssets = android
     ? [assetName, 'SHA256SUMS.txt']
     : [applicationAssetName(), installerAssetName(), assetName, 'SHA256SUMS.txt'];

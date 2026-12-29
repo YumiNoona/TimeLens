@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <queries><package android:name="com.google.android.apps.kids.familylink"/></queries>
-    <application android:label="TimeLens Parent" android:allowBackup="false" android:icon="@drawable/ic_family"
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:label="TimeJudge" android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/data_extraction_rules" android:icon="@drawable/ic_family"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="family.ParentActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
             <intent-filter>

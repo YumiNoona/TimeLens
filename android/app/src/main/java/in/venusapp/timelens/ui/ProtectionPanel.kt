@@ -169,7 +169,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
         )
     }
     if (policy != null && !policy.deviceOwner)
-        Text("An install switch requires a fully managed device. On a personal phone, use Family Link for Play approvals.",
+        Text("Android requires fully managed enrollment to restrict installations across stores.",
             style = MaterialTheme.typography.bodySmall)
     OutlinedButton(onClick = { guard { release = true } }, enabled = !busy,
         modifier = Modifier.fillMaxWidth()) { Text("Stop limits and release policies") }

@@ -7,7 +7,7 @@ export default async function handler(request, response) {
   }
 
   const platforms = { windows: installerAssetName(), android: 'TimeLens-Android.apk',
-    bundle: 'TimeLens-Android.aab', chrome: 'TimeLens-Chrome-Extension.zip',
+    parent: 'TimeJudge.apk', bundle: 'TimeLens-Android.aab', chrome: 'TimeLens-Chrome-Extension.zip',
     firefox: 'TimeLens-Firefox-Extension.zip', edge: 'TimeLens-Edge-Extension.zip', brave: 'TimeLens-Brave-Extension.zip' };
   const platform = request.query?.platform || 'windows';
   if (typeof platform !== 'string' || !Object.hasOwn(platforms, platform))

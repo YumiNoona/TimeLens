@@ -26,8 +26,21 @@ private fun parseMinute(value: String): Int? {
 
 @Composable
 internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, guard: (() -> Unit) -> Unit) {
-    val budgets = remember(state.revision) { model.preferences.budgets }
-    val effective = remember(state.revision, LocalDate.now()) { model.preferences.effectiveBudgets.associateBy { it.id } }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var familyRevision by remember { mutableIntStateOf(0) }
+    DisposableEffect(context) {
+        val store = context.getSharedPreferences("family", 0)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, name ->
+            if (name == null || name == "last") {
+                familyRevision++
+                model.refresh(force = true)
+            }
+        }
+        store.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val budgets = remember(state.revision, familyRevision) { model.preferences.budgets }
+    val effective = remember(state.revision, familyRevision, LocalDate.now()) { model.preferences.effectiveBudgets.associateBy { it.id } }
     var editing by remember { mutableStateOf<SharedBudget?>(null) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

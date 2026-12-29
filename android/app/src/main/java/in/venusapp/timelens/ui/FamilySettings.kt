@@ -1,96 +1,103 @@
 package `in`.venusapp.timelens.ui
 
+import android.Manifest
 import android.content.Intent
-import android.net.Uri
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import family.Approval
-import java.time.LocalDate
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import family.Relay
+import kotlinx.coroutines.*
 import `in`.venusapp.timelens.platform.AppBlockService
+import `in`.venusapp.timelens.platform.FamilyService
 
 @Composable
-internal fun FamilySettings(model: AppModel, guard: (() -> Unit) -> Unit, open: (SettingsPage) -> Unit) {
-    val c = LocalContext.current
-    val prefs = remember { c.getSharedPreferences("family", 0) }
-    var key by remember { mutableStateOf(prefs.getString("key", "").orEmpty()) }
-    var text by remember { mutableStateOf("") }
+internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
+    val c=LocalContext.current
+    val store=remember { c.getSharedPreferences("family",0) }
+    var paired by remember { mutableStateOf(store.contains("secret")) }
+    var active by remember { mutableStateOf(FamilyService.active) }
+    var locate by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
-    var preview by remember { mutableStateOf<Approval.Bonus?>(null) }
-    fun verify() = Approval.verify(key, text.trim(), System.currentTimeMillis(), prefs.getLong("last", 0))
-    fun match(b: Approval.Bonus) = model.preferences.budgets.singleOrNull {
-        it.enabled && (if (b.group.isBlank()) it.phone else !it.phone && it.name.equals(b.group, true))
+    var status by remember { mutableStateOf("") }
+    var result by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf(false) }
+    val scope=rememberCoroutineScope()
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        locate=it[Manifest.permission.ACCESS_FINE_LOCATION]==true
+        if(!locate)notice="Choose Precise in Android location permissions to share location."
     }
-    SettingsGroup("TimeLens Parent") {
-        Text(if (key.isEmpty()) "Pair once with a parent’s public code." else "Paired · Only time adjustments are accepted.")
-        OutlinedTextField(text, { text = it.take(512); notice = "" },
-            label = { Text(if (key.isEmpty()) "Pairing code" else "Time approval") },
-            modifier = Modifier.fillMaxWidth(), maxLines = 3)
-        if (key.isEmpty()) {
-            Button(enabled = text.isNotBlank(), onClick = {
-                if (model.preferences.pinHash.isEmpty()) notice = "Set a blocking PIN first."
-                else guard {
-                    val input = text.trim()
-                    runCatching { Approval.parse(input) }.onSuccess {
-                        prefs.edit().putString("key", input).putLong("last", System.currentTimeMillis()).apply()
-                        key = input
-                        text = ""
-                        notice = "Paired. The parent can now send time approvals."
-                    }.onFailure { notice = "Invalid pairing code." }
-                }
-            }) { Text("Pair with PIN") }
-            TextButton({ open(SettingsPage.Protection) }) { Text("Blocking PIN settings") }
+    LaunchedEffect(Unit) {
+        while(true){
+            active=FamilyService.active
+            paired=store.contains("secret")
+            result=store.getString("result","").orEmpty()
+            status=store.getString("status","").orEmpty()
+            delay(1000)
+        }
+    }
+    fun stop(unpair:Boolean) {
+        val secret=store.getString("secret",null)
+        c.stopService(Intent(c,FamilyService::class.java))
+        locate=false
+        if(unpair) {
+            synchronized(Relay){store.edit().clear().commit()}
+            AppBlockService.changed(c)
+            model.refresh(force=true)
+            notice="Disconnected. Daily limits already applied stay on this phone."
+        }
+        if(secret!=null)scope.launch(Dispatchers.IO) {
+            runCatching { Relay.exchange(secret,false,null,clear=true) }
+        }
+    }
+    SettingsGroup("TimeJudge") {
+        Text(when {active -> status.ifBlank { "Connecting…" }; paired -> "Paired · Sharing off";else -> "Not paired"})
+        Text("A paired parent sees today’s app totals, top apps, visits and limits. They can adjust existing allowances directly.")
+        if(active) {
+            Text(if(FamilyService.sharingLocation)"Location is shared for up to 8 hours." else "Location off")
+            Button({stop(false)}, Modifier.fillMaxWidth()) { Text("Stop sharing") }
         } else {
-            Button(enabled = text.isNotBlank(), onClick = {
-                runCatching { verify() }.onSuccess {
-                    if (match(it) == null) notice = "Use one active phone rule or one group with a matching name."
-                    else preview = it
-                }.onFailure { notice = "Invalid, expired or already used. Ask for a new approval." }
-            }) { Text("Review approval") }
-            TextButton({ guard {
-                prefs.edit().clear().apply()
-                text = ""
-                key = ""
-                notice = "Unpaired. Bonus time removed."
-                AppBlockService.changed(c)
-                model.refresh(force = true)
-            } }) { Text("Unpair and clear bonus time") }
+            if(!paired) {
+                Text("Enter the private pairing code from TimeJudge on the parent’s phone.")
+                OutlinedTextField(code,{code=it.filterNot(Char::isWhitespace).take(24)},label={Text("Pairing code")},
+                    visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
+            }
+            SettingSwitch("Share live location", "Optional · Up to 8 hours per session",locate){
+                if(it && c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
+                    permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
+                else locate=it
+            }
+            Text("Sharing shows an ongoing notification. Stop there at any time. Restart sharing here after a reboot.")
+            Button({
+                if(!FamilyService.allowed(c))notice="Allow notifications first in Permissions."
+                else confirm=true
+            },enabled=paired || code.length==24,modifier=Modifier.fillMaxWidth()){
+                Text(if(paired)"Start sharing" else "Pair and start sharing")
+            }
         }
-        if (notice.isNotEmpty()) Text(notice)
+        if(result.isNotEmpty()) Text("Last change · $result")
+        if(notice.isNotEmpty()) Text(notice)
+        if(paired) TextButton({stop(true)}) { Text("Unpair TimeJudge") }
+        TextButton({open(SettingsPage.Access)}) { Text("Permissions") }
     }
-    preview?.let { b ->
-        AlertDialog(onDismissRequest = { preview = null },
-            title = { Text(b.group.ifBlank { "Whole phone" }) },
-            text = { Text(if (b.minutes == -1) "Pause this limit until midnight? Other limits still apply." else "Set today’s total bonus to ${b.minutes} minutes? This replaces the previous bonus and resets at midnight.") },
-            confirmButton = { TextButton({
-                preview = null
-                runCatching {
-                    require(verify() == b)
-                    val rule = requireNotNull(match(b))
-                    val today = LocalDate.now().toString()
-                    val edit = prefs.edit()
-                    prefs.all.keys.filter { "/" in it && !it.startsWith("$today/") }.forEach { edit.remove(it) }
-                    check(edit.putLong("last", b.time).putInt("$today/${rule.id}", b.minutes).commit())
-                    AppBlockService.changed(c)
-                    model.refresh(force = true)
-                    text = ""
-                    notice = if (b.minutes == -1) "${rule.name} · Paused until midnight" else "${rule.name} · ${minOf(1440, rule.minutes + b.minutes)} min today"
-                }.onFailure { notice = "Could not apply. Check the rule and request a fresh approval." }
-            }) { Text("Apply") } },
-            dismissButton = { TextButton({ preview = null }) { Text("Cancel") } })
-    }
-    SettingsGroup("Location and reports") {
-        Text("In Google Maps, tap your profile → Location sharing. Choose the parent’s account. TimeLens does not collect GPS coordinates.")
-        fun browse(url: String) {
-            runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                .onFailure { notice = "Open the Google support page in a browser." }
-        }
-        OutlinedButton({ browse("https://www.google.com/maps") }) { Text("Open Google Maps") }
-        OutlinedButton({ browse("https://support.google.com/families/answer/7103413") }) { Text("Set up family location") }
-        OutlinedButton({ browse("https://support.google.com/maps/answer/7326816") }) { Text("Google Maps sharing") }
-        Text("Share only the reports you choose with a parent’s Google account. Keep backups private.")
-        TextButton({ open(SettingsPage.Online) }) { Text("Drive settings") }
-    }
+    if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Share with TimeJudge?")},
+        text={Text("The paired parent can change your time limits and see your usage" +
+            (if(locate)" and precise location" else "") + ". Only pair with someone you trust. Stop from the sharing notification.")},
+        confirmButton={ TextButton({
+            confirm=false
+            runCatching {
+                if(!paired)Relay.begin(store,code)
+                store.edit().putString("status","Connecting…").apply()
+                c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate))
+                code=""
+                notice=""
+            }.onFailure { notice="Could not start sharing. Check the code and permissions." }
+        }){Text("Start sharing")} },
+        dismissButton={TextButton({confirm=false}){Text("Cancel")}})
 }

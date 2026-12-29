@@ -1,35 +1,31 @@
-# TimeLens Family setup
+# TimeLens and TimeJudge 3.0.0
 
-These two Android builds are separate from the public v2.0.0 release. Install **TimeLens-Child.apk** on each child's phone and **TimeLens-Parent.apk** on your phone. The child build is TimeLens 80718 and updates the signed v2.0.0 build 80717. Back up before upgrading. Android may refuse a downgrade or an update signed with a different certificate.
+Install **TimeLens-Android.apk** on each supervised Android phone. Install **TimeJudge.apk** on your own Android phone. Use one profile per device. Both apps work on Android 10 or newer. The family connection does not require Google accounts, Family Link or WhatsApp.
 
-## See both phones and get school alerts
+## Connect two phones
 
-1. Set up Google's [Family Link](https://support.google.com/families/answer/7103413) with a separate supervised Google account for each child. Explain what the family shares. TimeLens never requests GPS access.
-2. On the parent phone, open **TimeLens Parent → Open Family Link → Location**. Set up sharing for each child. Enable location and high accuracy on the child phones.
-3. Under **Family places**, add the school and any separate class locations. Choose arrival and departure alerts per child. If two classes share a building, GPS cannot tell you which class someone attended.
-4. In Google Maps you can also use the profile menu → Location sharing. Account age and supervision affect the options. Share only with the intended parent account.
-5. Check the last update time and accuracy. A powered-off, idle or offline device can show stale results. This does not require WhatsApp to be open. No location service guarantees continuous precise readings.
+1. Set a secure Android screen lock on the parent phone. Unlock TimeJudge and tap **Add child**. Use a nickname.
+2. On the corresponding child phone open **TimeLens → Settings → Permissions**. Allow notifications and Usage access. For enforcement turn on Accessibility and blocking, then create a whole-phone allowance or app groups in **Block → Shared time limits**.
+3. Keep TimeJudge open. In **TimeLens → Settings → Family**, type the private 24-character code shown in TimeJudge, respecting capitalization. The code expires in ten minutes. Do this together in person. Only pair with someone you trust.
+4. Choose whether to share live location. Review the disclosure, then start sharing. TimeLens displays a sharing notification. Wait for the first report. A pairing code is for setup only.
+5. Repeat with another profile and a new code for the second phone. Never reuse a profile on two devices. If pairing is interrupted before the first report, unpair and remove the old profile before trying again.
 
-## Pair and approve extra time
+## Adjust limits directly
 
-1. On the parent phone, set an Android screen lock. Create a separate profile per child with **Add child**. Select a profile, tap **Share pairing code** and send the public code privately.
-2. On that child's device, set a blocking PIN under **Settings → Blocking protection**. In **Settings → Family**, paste the parent's public code and confirm pairing with your PIN. Keep the PIN private. Pair before issuing any approvals.
-3. Create a whole-phone allowance or named group under **Block → Shared time limits**. Give groups unique names. If messaging is needed to receive messages after the cap, select that app as an exception with care.
-4. In Parent, leave the name blank for a single whole-phone rule or type the exact group name. Select 15, 30 or 60 minutes, 0 to reset, or pause that limit for the rest of the day. Tap **Approve and share**, authenticate and send the signed message. The parent phone holds the private key in Android Keystore.
-5. In TimeLens → Settings → Family, paste the message, review it and tap **Apply** within 30 minutes. Use messages in order. An older or replayed approval is rejected. Each value replaces the bonus for that rule and resets at local midnight. It cannot raise the allowance above 1,440 minutes. Other rules continue to apply.
+Select a child to view today’s total, the twelve most-used apps, visits, limits and the latest shared position. In **Time limits → Change**, edit daily minutes, grant 15, 30 or 60 minutes, pause a limit until midnight or restore its regular schedule. Daily edits persist on the child phone. Bonuses replace the previous bonus for the rule. Pausing one rule leaves other limits intact.
 
-TimeLens approvals require a message and local confirmation. There is no always-connected command service. For direct changes to Google's screen limits, use [Family Link's screen-time controls](https://support.google.com/families/answer/7103340). Those limits are independent of TimeLens.
+No manual approval messages are needed. Keep TimeJudge open until the child device confirms. Allow a few seconds for both phones to exchange updates. The first connection can take longer. Check the acknowledgment before assuming a change worked. Pending commands expire after five minutes, and a sharing restart invalidates commands from an older session. Existing schedules still run offline. This version edits up to 24 existing rules per device. Create new rules on the child phone.
 
-## Reports for each child
+## Location
 
-- In TimeLens, name the device and connect its own Google Drive account. Daily Excel reports are stored under the device folder, year-month and date. Use Drive to share only the report folders you choose with the parent's email, with Viewer access. Share the next month separately. Leave the backup file private.
-- In Parent, save that restricted folder link on the corresponding profile. This opens Drive with its own access controls. It does not make the folder public.
-- For a local summary, share a daily JSON report from TimeLens and import it in the selected profile. This replaces the previous summary. Parent keeps the summary and folder link on your phone. Deleting the profile removes these local details and the signing key. Unpair in TimeLens too and revoke any Drive and Google location shares separately.
+Location is optional and starts only from the sharing phone. Enable precise location and Android location services. Sharing can run with the display off for up to eight hours per session. Stop from the notification or Settings → Family. To start another location session, stop sharing and start it again on the child phone. Restart sharing manually after reboot or if Android stops the service. A parent cannot remotely switch on location.
 
-## Permissions and recovery
+TimeJudge shows the age and reported accuracy of each fix. Tap **Show map** for a map centered on the selected phone. Map tiles come from OpenStreetMap and reveal the surrounding area and the parent device IP to the tile provider. The map is hidden when the report or fix goes stale. Android power management, signal loss and indoor conditions can affect updates. Do not rely on the app for emergencies or proof of classroom attendance.
 
-Use **Settings → Permissions** for usage, Accessibility, media, notifications, battery, alarms, calls, administration, reports and backups. Android asks for each grant separately. Enable only features you need.
+## Data and access
 
-On an ordinary phone, Android permits disabling device admin. Use [Family Link](https://support.google.com/families/answer/7103028) for Play approvals. These do not cover every installer. The managed install switch requires TimeLens to be the device owner on an independently provisioned fully managed Android device. The switch applies Android's install restriction to the managed user and can affect updates. Review the recovery path before enabling it. Android enrollment is separate and can require a reset. No enrollment is performed by installing these APKs.
+The apps use an encrypted, short-lived relay at timelens.venusapp.in/api/family. Pairing exchanges public keys under the private invite. The resulting per-profile secret stays on the two phones. Devices send authenticated encrypted packets over HTTPS. Only the latest snapshot in each direction is cached. This is polling, not a persistent socket. During active viewing each device checks approximately every five seconds. When idle the sharing phone backs off to approximately twenty seconds. App summaries refresh about every thirty seconds. The regional Vercel cache is non-durable and may evict data early. Network and hosting quotas can interrupt delivery. The service does not store location history.
 
-For recovery, open **Settings → Blocking protection → Stop limits and release policies**, authenticate with the configured blocking PIN and confirm. This turns off TimeLens limits, releases its managed install, clock and uninstall restrictions and keeps rules and history. Google supervision, device ownership, app lock, backup and analytics are separate. There is no dialer code or universal override.
+Use **Drive and saved reports** for a privately shared report folder or imported daily JSON summary. TimeJudge stores the folder link and the latest imported summary locally. Drive permissions and backups remain separate from live sharing. Do not share a full backup folder publicly.
+
+To disconnect, stop and unpair in TimeLens and remove the profile in TimeJudge. Delete Drive shares separately. Unpairing does not erase the daily limits already saved on the child phone. TimeLens → Settings → Blocking protection has a PIN-guarded release for limits and managed policies. Android device ownership requires separate provisioning. Installing these APKs never enrolls a phone.

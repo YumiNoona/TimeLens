@@ -81,7 +81,7 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
     Group("Device & data") {
         Item(SettingsPage.Access, "Activity · Media · Calls · Device admin")
         DividerLine()
-        Item(SettingsPage.Family, "Parent approvals · Location sharing")
+        Item(SettingsPage.Family, "TimeJudge · Live sharing")
         DividerLine()
         Item(SettingsPage.Protection, "Blocking PIN · Removal")
         DividerLine()

@@ -80,7 +80,7 @@ class PlaybackService : NotificationListenerService() {
         pausedAt.keys.retainAll(packages)
         val now = ZonedDateTime.now()
         val ms = now.toInstant().toEpochMilli()
-        val rules = if (connected && prefs.blocksEnabled) prefs.budgets.filter {
+        val rules = if (connected && prefs.blocksEnabled) prefs.effectiveBudgets.filter {
             !it.phone && it.countPlayback && it.enabled && it.packages.any(packages::contains)
         } else emptyList()
         val active = rules.filter { it.window(now) != null }

@@ -15,10 +15,11 @@ android {
         applicationId = "com.veilafk.timelens"
         minSdk = 29
         targetSdk = 36
-        versionCode = 80717
+        versionCode = 80718
         versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    sourceSets["main"].java.srcDir("../family/src/main/java")
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

@@ -19,7 +19,7 @@ internal fun phoneAllowance(c: Context, showGroup: Boolean = false): Allowance? 
     if (!p.blocksEnabled) return null
     val now = ZonedDateTime.now()
     val ms = now.toInstant().toEpochMilli()
-    val active = p.budgets.filter { it.window(now) != null }
+    val active = p.effectiveBudgets.filter { it.window(now) != null }
     val rules = active.filter { it.phone }
     if (rules.isEmpty()) return null
     var app:String?=null
@@ -84,7 +84,7 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
                 val prefs=Preferences(service)
                 val visible=service.interactive() && prefs.blocksEnabled &&
                     service.getSharedPreferences("timelens",0).getBoolean("edge",true) &&
-                    prefs.budgets.any { it.phone && it.window(ZonedDateTime.now())!=null }
+                    prefs.effectiveBudgets.any { it.phone && it.window(ZonedDateTime.now())!=null }
                 if(!visible) dismiss() else if(view==null) show(false)
                 changed()
                 val next=if(service.interactive() && prefs.blocksEnabled) withContext(Dispatchers.IO) {

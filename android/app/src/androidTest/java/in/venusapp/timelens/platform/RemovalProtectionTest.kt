@@ -58,6 +58,10 @@ class RemovalProtectionTest {
                 controller.protectClock(false)
                 assertFalse(controller.status().clockProtected)
             }
+            controller.restrictInstalls(true)
+            assertTrue(controller.status().installsBlocked)
+            controller.restrictInstalls(false)
+            assertFalse(controller.status().installsBlocked)
             assertTrue(controller.setManagedBlock(true).uninstallBlocked)
             val uninstall = shell("pm uninstall --user 0 ${context.packageName}")
             assertTrue(
@@ -66,6 +70,7 @@ class RemovalProtectionTest {
             )
             assertFalse(controller.setManagedBlock(false).uninstallBlocked)
         } finally {
+            if (controller.status().installsBlocked) controller.restrictInstalls(false)
             if (controller.status().managed) controller.setManagedBlock(false)
             val removal = shell("dpm remove-active-admin $component")
             assertFalse(

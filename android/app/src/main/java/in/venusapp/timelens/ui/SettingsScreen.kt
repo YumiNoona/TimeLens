@@ -57,6 +57,7 @@ internal fun SettingsScreen(
                 CallReportSettings()
                 DailyReportSettings(state.day?.hasAccess == true, onAccess)
             }
+            SettingsPage.Family -> FamilySettings(model, ::guard, openPage)
             SettingsPage.Access -> PermissionSettings(model, ::guard, openPage)
             SettingsPage.Online -> {
                 DriveSettings(model)

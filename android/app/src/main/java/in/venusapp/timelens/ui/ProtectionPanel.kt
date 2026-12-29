@@ -27,6 +27,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }
     var confirm by remember { mutableStateOf(false) }
+    var release by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
     LaunchedEffect(revision) {
@@ -86,6 +87,13 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
     if (policy == null)
         Text("Checking Android protection…", style = MaterialTheme.typography.bodySmall)
     else if (policy.managed) {
+        if (policy.deviceOwner) {
+            SettingSwitch("Allow new app installs", "Android policy for this managed user",
+                !policy.installsBlocked) { allow ->
+                if (!allow && model.preferences.pinHash.isEmpty()) error = "Set a blocking PIN first."
+                else guard { if (!busy) update { controller.restrictInstalls(!allow) } }
+            }
+        }
         if (policy.deviceOwner && android.os.Build.VERSION.SDK_INT >= 30) {
             SettingSwitch("Protect clock and time zone",
                 "Prevent manual clock changes.",
@@ -160,6 +168,34 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
             style = MaterialTheme.typography.bodySmall,
         )
     }
+    if (policy != null && !policy.deviceOwner)
+        Text("An install switch requires a fully managed device. On a personal phone, use Family Link for Play approvals.",
+            style = MaterialTheme.typography.bodySmall)
+    OutlinedButton(onClick = { guard { release = true } }, enabled = !busy,
+        modifier = Modifier.fillMaxWidth()) { Text("Stop limits and release policies") }
+    if (release) AlertDialog(onDismissRequest = { release = false },
+        title = { Text("Stop all TimeLens limits?") },
+        text = { Text("Stops focus, app, web, media and call limits. Releases TimeLens install, clock and uninstall restrictions. Keeps your PIN, saved rules, analytics, backups and Android enrollment.") },
+        confirmButton = { TextButton(onClick = {
+            release = false
+            model.edit {
+                it.preferences.apply {
+                    blocksEnabled = false
+                    focusEnd = 0
+                    focusPausedMs = 0
+                    blockPauseUntil = 0
+                }
+                val calls = `in`.venusapp.timelens.data.CallSettings(context)
+                calls.save(false, calls.policy)
+            }
+            update {
+                val current = controller.status()
+                if (current.installsBlocked) controller.restrictInstalls(false)
+                if (current.uninstallBlocked) controller.setManagedBlock(false)
+                if (current.clockProtected && android.os.Build.VERSION.SDK_INT >= 30) controller.protectClock(false)
+            }
+        }) { Text("Stop limits") } },
+        dismissButton = { TextButton(onClick = { release = false }) { Text("Cancel") } })
     error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     TextButton(
         onClick = {

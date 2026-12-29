@@ -12,6 +12,7 @@ data class RemovalStatus(
     val uninstallBlocked: Boolean = false,
     val deviceOwner: Boolean = false,
     val clockProtected: Boolean = false,
+    val installsBlocked: Boolean = false,
 )
 
 /** Uses Android's explicit administration flow. Never intercepts Settings or uninstall screens. */
@@ -27,7 +28,8 @@ class RemovalProtection(private val context: Context) {
         val blocked = if (managed) manager.isUninstallBlocked(admin, context.packageName) else false
         val owner = manager.isDeviceOwnerApp(context.packageName)
         return RemovalStatus(active, managed, blocked, owner, owner &&
-            manager.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_CONFIG_DATE_TIME))
+            manager.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_CONFIG_DATE_TIME),
+            owner && manager.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_INSTALL_APPS))
     }
 
     @androidx.annotation.RequiresApi(30)
@@ -40,6 +42,14 @@ class RemovalProtection(private val context: Context) {
             manager.addUserRestriction(admin, key)
         } else manager.clearUserRestriction(admin, key)
         check(status().clockProtected == enabled)
+    }
+
+    fun restrictInstalls(block: Boolean) {
+        check(manager.isDeviceOwnerApp(context.packageName))
+        val restriction = android.os.UserManager.DISALLOW_INSTALL_APPS
+        if (block) manager.addUserRestriction(admin, restriction)
+        else manager.clearUserRestriction(admin, restriction)
+        check(status().installsBlocked == block)
     }
 
     fun activationIntent() =

@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.google.android.apps.kids.familylink"/></queries>
+    <application android:label="TimeLens Parent" android:allowBackup="false" android:icon="@drawable/ic_family"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <activity android:name="family.ParentActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

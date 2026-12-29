@@ -12,7 +12,7 @@ internal object BudgetAlerts {
 
     @Synchronized fun check(context:Context,prefs:Preferences):Long {
         val now=ZonedDateTime.now()
-        val rules=prefs.budgets.filter { it.alertMinutes.isNotEmpty() && it.window(now)!=null }
+        val rules=prefs.effectiveBudgets.filter { it.alertMinutes.isNotEmpty() && it.window(now)!=null }
         if(rules.isEmpty()){previous.clear();return 10000L}
         val keys = rules.associateWith { "${it.id}/${it.window(now)!!.first}/${it.minutes}" }
         previous.keys.retainAll(keys.values.toSet())

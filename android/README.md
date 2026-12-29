@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 2.0.0 uses build code 80717 for this Android release build. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 2.0.0 uses build code 80718 in the family development build. Public v2.0.0 remains build 80717. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 

@@ -329,7 +329,7 @@ class AppBlockService : AccessibilityService() {
                     return@launch
                 }
                 val local = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
-                val matching = prefs.budgets.filter { it.enabled && it.includes(app) }
+                val matching = prefs.effectiveBudgets.filter { it.enabled && it.includes(app) }
                 val active = matching.filter { it.window(local) != null }
                 if (active.isNotEmpty()) guarded = app to prefs
                 val usage = if (active.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
@@ -580,7 +580,7 @@ class AppBlockService : AccessibilityService() {
                         prefs.pinFailures = 0
                         if (budget != null) {
                             prefs.budgets = prefs.budgets.map {
-                                if (it == budget) it.copy(breakUntil = System.currentTimeMillis() + 300_000L) else it
+                                if (it.id == budget.id) it.copy(breakUntil = System.currentTimeMillis() + 300_000L) else it
                             }
                             removeOverlay()
                             evaluate(foreground)

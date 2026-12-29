@@ -272,6 +272,20 @@ class Preferences(context: Context) {
         get() = prefs.getBoolean("tapHistory", false)
         set(value) { prefs.edit().putBoolean("tapHistory", value).apply() }
 
+    val effectiveBudgets: List<SharedBudget>
+        get() {
+            val family = appContext.getSharedPreferences("family", 0)
+            val today = LocalDate.now().toString()
+            return budgets.map { rule ->
+                val extra = family.getInt("$today/${rule.id}", 0)
+                when {
+                    extra == -1 -> rule.copy(enabled = false)
+                    extra > 0 -> rule.copy(minutes = minOf(1440, rule.minutes + extra))
+                    else -> rule
+                }
+            }
+        }
+
     var budgets: List<SharedBudget>
         get() {
             val array = JSONArray(prefs.getString("sharedBudgets", "[]"))

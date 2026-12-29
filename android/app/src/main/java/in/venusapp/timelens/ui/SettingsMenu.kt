@@ -22,6 +22,7 @@ internal enum class SettingsPage(val title: String, val icon: ImageVector) {
     Reports("Daily reports", Icons.Outlined.InsertChartOutlined),
     Appearance("Appearance", Icons.Outlined.Palette),
     Goals("Daily goals", Icons.Outlined.Flag),
+    Family("Family", Icons.Outlined.People),
     Access("Permissions", Icons.Outlined.VerifiedUser),
     Protection("Blocking protection", Icons.Outlined.Shield),
     Privacy("Tracking & privacy", Icons.Outlined.PrivacyTip),
@@ -78,7 +79,9 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
         Item(SettingsPage.Goals)
     }
     Group("Device & data") {
-        Item(SettingsPage.Access)
+        Item(SettingsPage.Access, "Activity · Media · Calls · Device admin")
+        DividerLine()
+        Item(SettingsPage.Family, "Parent approvals · Location sharing")
         DividerLine()
         Item(SettingsPage.Protection, "Blocking PIN · Removal")
         DividerLine()

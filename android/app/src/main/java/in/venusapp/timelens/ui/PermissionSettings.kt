@@ -41,6 +41,10 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
     val alarm = remember(revision) { Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
     val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
 
+    val phoneRoles = context.getSystemService(android.app.role.RoleManager::class.java)
+    val manager = context.getSystemService(NotificationManager::class.java)
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
+    val appInfo = { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri) }
     SettingsGroup("Activity & websites") {
         PermissionRow("Usage access", usage, "Read app activity for your reports") { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
         PermissionRow("Accessibility service", AppBlockService.connected,
@@ -53,6 +57,11 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
             Text("Website tracking also needs the Accessibility service.")
     }
     SettingsGroup("Background activity") {
+        PermissionRow("Playback access", manager.isNotificationListenerAccessGranted(
+            android.content.ComponentName(context, `in`.venusapp.timelens.platform.PlaybackService::class.java)),
+            "Notification access for background media limits") {
+            open(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        }
         PermissionRow("Notifications", notification, "Focus reminders and time limits") {
             if (Build.VERSION.SDK_INT >= 33 && !notification) requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             else runCatching {
@@ -70,11 +79,50 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
         }
         Text("Android can defer report saves and backups while the phone sleeps.")
     }
+    if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY)) {
+        SettingsGroup("Phone calls · optional") {
+            for ((id, title, description) in listOf(
+                Triple(android.app.role.RoleManager.ROLE_CALL_SCREENING, "Incoming calls", "Screen new calls"),
+                Triple(android.app.role.RoleManager.ROLE_CALL_REDIRECTION, "Outgoing calls", "Check new calls before dialing"),
+                Triple(android.app.role.RoleManager.ROLE_DIALER, "Default Phone app", "Replaces your dialer to end active calls at the limit")
+            )) if (phoneRoles.isRoleAvailable(id)) {
+                val held = phoneRoles.isRoleHeld(id)
+                PermissionRow(title, held, description) {
+                    if (held) open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+                    else runCatching { context.startActivity(phoneRoles.createRequestRoleIntent(id)) }
+                        .onFailure { open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }
+                }
+            }
+            for ((id, title, description) in listOf(
+                Triple(Manifest.permission.READ_CALL_LOG, "Call log", "Durations and optional call reports"),
+                Triple(Manifest.permission.READ_CONTACTS, "Contacts", "Screen calls from known contacts"),
+                Triple(Manifest.permission.READ_PHONE_STATE, "Phone state", "SIM selection"),
+                Triple(Manifest.permission.CALL_PHONE, "Make calls", "Place calls from the TimeLens dial pad")
+            )) {
+                val granted = context.checkSelfPermission(id) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                PermissionRow(title, granted, description) {
+                    if (granted) appInfo() else permission.launch(id)
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 34) PermissionRow("Full-screen calls", manager.canUseFullScreenIntent(),
+                "Show incoming calls on the lock screen") { open(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, packageUri) }
+        }
+    }
+    SettingsGroup("Device management") {
+        val admin = remember(revision) { runCatching {
+            `in`.venusapp.timelens.platform.RemovalProtection(context).status()
+        }.getOrNull() }
+        PermissionRow("Device admin", admin?.administrator == true,
+            if (admin?.deviceOwner == true) "Fully managed device" else "Review removal and install policies") {
+            openPage(SettingsPage.Protection)
+        }
+        OutlinedButton(onClick = appInfo, modifier = Modifier.fillMaxWidth()) { Text("All Android app permissions") }
+    }
     SettingsGroup("Files, sharing & online access") {
         Text("Grant access to a report folder through Android’s picker. Sharing uses Android’s share sheet and needs no separate permission.")
         OutlinedButton(onClick = { openPage(SettingsPage.Reports) }, modifier = Modifier.fillMaxWidth()) { Text("Choose report folder") }
         OutlinedButton(onClick = { openPage(SettingsPage.Online) }, modifier = Modifier.fillMaxWidth()) { Text("Online backup access") }
-        OutlinedButton(onClick = { openPage(SettingsPage.Protection) }, modifier = Modifier.fillMaxWidth()) { Text("Removal protection settings") }
+        OutlinedButton(onClick = { openPage(SettingsPage.Family) }, modifier = Modifier.fillMaxWidth()) { Text("Family sharing") }
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     if (accessConsent || consent) AlertDialog(

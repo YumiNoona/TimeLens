@@ -27,6 +27,7 @@ private fun parseMinute(value: String): Int? {
 @Composable
 internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, guard: (() -> Unit) -> Unit) {
     val budgets = remember(state.revision) { model.preferences.budgets }
+    val effective = remember(state.revision, LocalDate.now()) { model.preferences.effectiveBudgets.associateBy { it.id } }
     var editing by remember { mutableStateOf<SharedBudget?>(null) }
     OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -36,15 +37,17 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
             if (budgets.isNotEmpty() && (!model.preferences.blocksEnabled || state.day?.hasAccess != true ||
                     !`in`.venusapp.timelens.platform.AppBlockService.connected))
                 Text("Enable Blocking, Accessibility and Usage access for limits to work.", color = MaterialTheme.colorScheme.error)
-            budgets.forEach { b ->
+            budgets.forEach { original ->
+                val b = effective[original.id] ?: original
                 val used = state.budgetUsage[b.id]
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(b.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { guard { editing = b } }) { Text("Edit") }
+                    TextButton(onClick = { guard { editing = original } }) { Text("Edit") }
                 }
                 val scope = if (b.phone) "Phone · ${b.packages.size} exceptions" else "${b.packages.size} apps"
                 Text("$scope · ${b.strength} · ${b.minutes} min", style = MaterialTheme.typography.bodySmall)
+                if (b.minutes > original.minutes) Text("+${b.minutes - original.minutes} min today · Parent approval")
                 if (!b.phone && b.countPlayback) {
                     val c = androidx.compose.ui.platform.LocalContext.current
                     val manager = c.getSystemService(android.app.NotificationManager::class.java)
@@ -59,6 +62,7 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
                 LinearProgressIndicator(progress = { ((used ?: 0) / (b.minutes * 60000f)).coerceIn(0f,1f) },
                     modifier = Modifier.fillMaxWidth())
                 Text(when {
+                    !b.enabled && original.enabled -> "Paused by parent until midnight"
                     !b.enabled -> "Disabled"
                     b.window(ZonedDateTime.now()) == null -> "Outside scheduled hours"
                     used == null -> "Usage unavailable"

@@ -336,8 +336,33 @@ class UsageRepository(private val context: Context, val preferences: Preferences
         val events = observations(from, now) ?: return emptyMap()
         val unlocked = PhoneLedger.build(events, from, now)
         onActive(unlocked.lastOrNull()?.takeIf { it.end == now }?.app)
+        val boot = android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+        val checkpoints = context.getSharedPreferences("budget_checkpoints", Context.MODE_PRIVATE)
+        fun measured(rule: `in`.venusapp.timelens.domain.SharedBudget, window: LongRange, count: (LongRange) -> Long): Long {
+            val raw = count(window)
+            if (boot < 0) return raw
+            // Keep one checkpoint per rule. Changing the scheduled window or membership
+            // invalidates it. Editing the allowance or bonus must preserve time already used.
+            val key = rule.id
+            val scope = "${window.first}:${window.last}:${rule.phone}:${rule.countPlayback}:${rule.packages.sorted().hashCode()}"
+            synchronized(checkpoints) {
+                val saved = checkpoints.getString(key, null)?.split('|')?.takeIf { it.size == 5 && it[0] == scope }
+                val at = saved?.get(2)?.toLongOrNull() ?: 0L
+                val rebooted = saved != null && saved[1] != boot.toString()
+                val carry = when {
+                    at > now || saved == null -> 0L
+                    rebooted -> (saved[3].toLong() - count(window.first until at)).coerceAtLeast(0L)
+                    else -> saved[4].toLong()
+                }
+                val used = (raw + carry).coerceAtMost(now - window.first)
+                if (saved == null || rebooted || now - at >= 10000L || at - now > 60000L) {
+                    checkpoints.edit().putString(key, "$scope|$boot|$now|$used|$carry").apply()
+                }
+                return used
+            }
+        }
         if (active.all { it.first.phone })
-            return active.associate { (b, window) -> b.id to b.used(unlocked, window) }
+            return active.associate { (b, window) -> b.id to measured(b, window) { b.used(unlocked, it) } }
         val safe = `in`.venusapp.timelens.platform.AppSafety.protectedPackages(context)
         val rows = UsageLedger.build(events, from, now).filter { it.app !in safe }
         val visible = SiteStore(context).use { sites ->
@@ -348,7 +373,7 @@ class UsageRepository(private val context: Context, val preferences: Preferences
         val playback = if (active.any { !it.first.phone && it.first.countPlayback })
             PlaybackHistory.read(context, from, now) else emptyList()
         return active.associate { (b, window) ->
-            b.id to b.total(if (b.phone) unlocked else visible, playback, window)
+            b.id to measured(b, window) { b.total(if (b.phone) unlocked else visible, playback, it) }
         }
     }
 

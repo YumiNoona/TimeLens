@@ -23,6 +23,8 @@ internal fun HistoryScreen(
     onDate: (LocalDate) -> Unit = { model.refresh(it) },
     onAccess: () -> Unit = {},
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var showTaps by rememberSaveable { mutableStateOf(false) }
     val range = state.historyRange
     val end = if (range == 365) LocalDate.now() else state.date
     val report = state.report?.takeIf { it.end == end && it.days == range }
@@ -75,6 +77,34 @@ internal fun HistoryScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 HistoryRangeSelector(range, model::setHistoryRange)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(range == 1, { model.setHistoryRange(1) }, { Text("Day") })
+                    TextButton(onClick = {
+                        val date = state.date
+                        val start = maxOf(date.minusDays(range - 1L), LocalDate.now().minusDays(364))
+                        android.app.DatePickerDialog(context, { _, y, m, d ->
+                            model.setHistoryRange((date.toEpochDay() - LocalDate.of(y, m + 1, d).toEpochDay()).toInt() + 1)
+                        }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
+                            setTitle("Start date · ends $date")
+                            datePicker.minDate = LocalDate.now().minusDays(364).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            datePicker.maxDate = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        }.show()
+                    }) { Text("Custom start") }
+                    Text("$range d", style = MaterialTheme.typography.labelMedium)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextButton(onClick = {
+                        val weekEnd = minOf(state.date.plusDays(7L - state.date.dayOfWeek.value), LocalDate.now())
+                        model.setHistoryRange(weekEnd.dayOfWeek.value)
+                        onDate(weekEnd)
+                    }) { Text("Calendar week") }
+                    TextButton(onClick = {
+                        val monthEnd = minOf(state.date.withDayOfMonth(state.date.lengthOfMonth()), LocalDate.now())
+                        model.setHistoryRange(monthEnd.dayOfMonth)
+                        onDate(monthEnd)
+                    }) { Text("Calendar month") }
+                }
+                Text("${end.minusDays(range - 1L)}  –  $end", style = MaterialTheme.typography.titleSmall)
                 Row(
                     Modifier.height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -91,6 +121,26 @@ internal fun HistoryScreen(
                         "Saved activity",
                         Modifier.weight(1f),
                     )
+                }
+                if (report != null) {
+                    val prior = report.previous.values.sum()
+                    val change = report.total - prior
+                    val first = end.minusDays(2L * range - 1)
+                    val available = first >= LocalDate.now().minusDays(model.preferences.retention - 1L) && prior > 0
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("${apps.sumOf { it.sessions }} visits · ${report.tapCounts.values.sum()} recorded taps",
+                                style = MaterialTheme.typography.titleSmall)
+                            if (available) {
+                                Text(if (change == 0L) "Same screen time" else
+                                    usage(kotlin.math.abs(change)) + if (change > 0) " more" else " less",
+                                    style = MaterialTheme.typography.headlineSmall)
+                                Text("Previous · $first – ${end.minusDays(range.toLong())}\n${usage(prior)} · ${report.previousVisits} visits")
+                            } else Text("No comparable period saved")
+                            Text("Based on saved sessions. Today and days with gaps may be incomplete.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 if (model.preferences.retention < range) {
                     InfoCard(
@@ -148,6 +198,11 @@ internal fun HistoryScreen(
                         AppIcon(app.app, app.label)
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.Medium)
+                            val prior = report?.previous?.get(app.app)
+                            Text("Longest " + usage(report?.longest?.get(app.app) ?: 0L) +
+                                " · ${report?.tapCounts?.get(app.app) ?: 0} taps",
+                                style = MaterialTheme.typography.bodySmall)
+                            if (prior != null) Text("Previously " + usage(prior), style = MaterialTheme.typography.bodySmall)
                             Text(
                                 "${app.sessions} visits · ${app.category}",
                                 style = MaterialTheme.typography.bodySmall,
@@ -164,6 +219,24 @@ internal fun HistoryScreen(
                     }
                 }
         }
+        val taps = state.day?.taps.orEmpty()
+        if (taps.isNotEmpty()) {
+            item(key = "tap-summary") {
+                OutlinedButton({ showTaps = !showTaps }, Modifier.fillMaxWidth()) {
+                    Text((if (showTaps) "Hide" else "Show") + " ${taps.size} taps · ${state.date}")
+                }
+            }
+            if (showTaps) {
+                val labels = state.installed.associate { it.app to it.label }
+                val formatter = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault())
+                items(taps, contentType = { "tap" }) { tap ->
+                    Row {
+                        Text(labels[tap.app] ?: tap.app, Modifier.weight(1f))
+                        Text(formatter.format(java.time.Instant.ofEpochMilli(tap.at)))
+                    }
+                }
+            }
+        }
         timelineItems(timeline, timelineOptions)
         item(key = "website-title") {
             SectionTitle(
@@ -175,7 +248,7 @@ internal fun HistoryScreen(
             item(key = "website-empty") {
                 InfoCard(
                     "No website observations",
-                    "Enable optional website tracking from Block → Websites. Hidden browser bars and unsupported browsers leave gaps.",
+                    "Enable website tracking in Block.",
                 )
             }
         items(web, key = { "website:${it.first}" }, contentType = { "website-row" }) { (host, ms) ->

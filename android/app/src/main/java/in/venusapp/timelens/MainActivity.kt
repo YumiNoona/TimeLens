@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import `in`.venusapp.timelens.data.AppLock
 import `in`.venusapp.timelens.data.OnlineBackup
 import `in`.venusapp.timelens.data.DailyReports
+import `in`.venusapp.timelens.data.DriveSync
 import `in`.venusapp.timelens.platform.BackgroundTasks
 import `in`.venusapp.timelens.ui.*
 import kotlinx.coroutines.*
@@ -63,6 +64,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             DailyReports(applicationContext).runDue()
             OnlineBackup(applicationContext).runDue()
+            // Catch up if Android delayed the scheduled job while the device was asleep.
+            // DriveSync serializes jobs and persists failures for the settings screen.
+            runCatching { DriveSync(applicationContext).runDue() }
         }
     }
 

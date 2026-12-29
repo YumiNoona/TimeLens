@@ -72,11 +72,28 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
         else "Set a blocking PIN to protect changes made inside TimeLens.",
         style = MaterialTheme.typography.bodySmall,
     )
+    var usage by remember { mutableStateOf(false) }
+    LaunchedEffect(revision) {
+        usage = withContext(Dispatchers.IO) {
+            `in`.venusapp.timelens.data.UsageRepository(context.applicationContext, model.preferences).use { it.hasAccess() }
+        }
+    }
+    Text(if (usage) "Usage access granted" else "Usage access missing · time cannot be measured")
+    Text(if (model.preferences.blocksEnabled) "Blocking enabled" else "Blocking switched off")
+    Text("Strict limits reset at the next window.",
+        style = MaterialTheme.typography.bodySmall)
     val policy = status
     if (policy == null)
         Text("Checking Android protection…", style = MaterialTheme.typography.bodySmall)
     else if (policy.managed) {
-        Text("Android-managed device", style = MaterialTheme.typography.titleMedium)
+        if (policy.deviceOwner && android.os.Build.VERSION.SDK_INT >= 30) {
+            SettingSwitch("Protect clock and time zone",
+                "Prevent manual clock changes.",
+                policy.clockProtected) { enabled ->
+                guard { if (!busy) update { controller.protectClock(enabled) } }
+            }
+        }
+        Text(if (policy.deviceOwner) "Fully managed device" else "Managed profile only", style = MaterialTheme.typography.titleMedium)
         Text(
             "TimeLens is an authorized device or profile owner. Android can enforce uninstall blocking in this managed scope. Your administrator also controls removal.",
             style = MaterialTheme.typography.bodySmall,
@@ -109,7 +126,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         Text(
-            "On a normal phone, Android can require deactivating this administrator before uninstalling. The phone owner can still do both in Android Settings. This is removal friction, not an uninstall-proof lock.",
+            "Device admin can be disabled in Android Settings.",
             style = MaterialTheme.typography.bodySmall,
         )
         if (policy.administrator)
@@ -139,7 +156,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
                 Text("Add extra removal step")
             }
         Text(
-            "True uninstall blocking requires an independently provisioned managed device. TimeLens does not enroll or reset your phone automatically.",
+            "Uninstall blocking requires a managed device.",
             style = MaterialTheme.typography.bodySmall,
         )
     }

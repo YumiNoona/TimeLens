@@ -1,6 +1,8 @@
 package `in`.venusapp.timelens.data
 
 import android.content.Context
+import `in`.venusapp.timelens.domain.SharedBudget
+import `in`.venusapp.timelens.domain.Strength
 import `in`.venusapp.timelens.domain.BlockRule
 import `in`.venusapp.timelens.domain.BrowserCatalog
 import `in`.venusapp.timelens.domain.ThemeMode
@@ -251,6 +253,53 @@ class Preferences(context: Context) {
         get() = prefs.getInt("focusMinutes", 25)
         set(value) {
             prefs.edit().putInt("focusMinutes", value.coerceIn(1, 240)).apply()
+        }
+
+    var activitySignals: Boolean
+        get() = prefs.getBoolean("activitySignals", false)
+        set(value) { prefs.edit().putBoolean("activitySignals", value).apply() }
+
+    fun reached(budget: SharedBudget, start: Long, used: Long?): Boolean {
+        val key = "exhausted." + budget.id
+        val stamp = "$start/${budget.minutes}/${budget.end}/${budget.phone}/${budget.packages.sorted()}" + if (!budget.phone && budget.countPlayback) "/playback" else ""
+        if (prefs.getString(key, null) == stamp) return true
+        if (used == null || used < budget.minutes * 60000L) return false
+        prefs.edit().putString(key, stamp).apply()
+        return true
+    }
+
+    var tapHistory: Boolean
+        get() = prefs.getBoolean("tapHistory", false)
+        set(value) { prefs.edit().putBoolean("tapHistory", value).apply() }
+
+    var budgets: List<SharedBudget>
+        get() {
+            val array = JSONArray(prefs.getString("sharedBudgets", "[]"))
+            return List(array.length()) { i ->
+                val item = array.getJSONObject(i)
+                val apps = item.getJSONArray("packages")
+                val days = item.getJSONArray("days")
+                SharedBudget(item.getString("id"), item.getString("name"), item.getBoolean("phone"),
+                    List(apps.length()) { apps.getString(it) }.toSet(), item.getInt("minutes"),
+                    List(days.length()) { days.getInt(it) }.toSet(), item.getInt("start"), item.getInt("end"),
+                    Strength.valueOf(item.getString("strength")), item.getBoolean("enabled"), item.getLong("breakUntil"),
+                    item.optBoolean("continueAfterPhone", false),
+                    item.optJSONArray("alerts")?.let { a -> List(a.length()) { a.getInt(it) }.toSet() }.orEmpty(),
+                    item.optBoolean("vibrate", false), item.optBoolean("playback", false))
+            }
+        }
+        set(value) {
+            val array = JSONArray()
+            value.forEach {
+                array.put(JSONObject().put("id", it.id).put("name", it.name).put("phone", it.phone)
+                    .put("packages", JSONArray(it.packages)).put("minutes", it.minutes)
+                    .put("days", JSONArray(it.days)).put("start", it.start).put("end", it.end)
+                    .put("strength", it.strength.name).put("enabled", it.enabled).put("breakUntil", it.breakUntil)
+                      .put("continueAfterPhone", it.continueAfterPhone)
+                      .put("alerts", JSONArray(it.alertMinutes.toList())).put("vibrate", it.vibrate)
+                      .put("playback", it.countPlayback))
+            }
+            check(prefs.edit().putString("sharedBudgets", array.toString()).commit())
         }
 
     var blocksEnabled: Boolean

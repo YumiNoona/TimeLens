@@ -51,6 +51,13 @@ class RemovalProtectionTest {
             val result = shell("dpm set-device-owner $component")
             assertTrue(result, result.contains("Success", ignoreCase = true))
             assertTrue(controller.status().managed)
+            assertTrue(controller.status().deviceOwner)
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                controller.protectClock(true)
+                assertTrue(controller.status().clockProtected)
+                controller.protectClock(false)
+                assertFalse(controller.status().clockProtected)
+            }
             assertTrue(controller.setManagedBlock(true).uninstallBlocked)
             val uninstall = shell("pm uninstall --user 0 ${context.packageName}")
             assertTrue(

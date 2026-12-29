@@ -4,6 +4,10 @@
 local.properties
 *.jks
 *.keystore
+*.password
+/TimeLens-Android.apk
+/TimeLens-Android.apk.sha256
+/TimeLens-Preview.apk
 captures/
 signing.properties
 !app/src/debug/

@@ -35,7 +35,7 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
     val lock = remember { AppLock(context) }
 
     @Composable
-    fun Item(page: SettingsPage, subtitle: String, prominent: Boolean = false) {
+    fun Item(page: SettingsPage, subtitle: String? = null, prominent: Boolean = false) {
         Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(page) }
             .heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -46,7 +46,7 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
             }
             Column(Modifier.weight(1f)) {
                 Text(page.title, style = MaterialTheme.typography.titleMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                if(subtitle != null) Text(subtitle, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -64,28 +64,28 @@ internal fun SettingsMenu(open: (SettingsPage) -> Unit) {
     fun DividerLine() = HorizontalDivider(Modifier.padding(start = 72.dp, end = 16.dp))
 
     Group("Quick access") {
-        Item(SettingsPage.Lock, if (lock.enabled) "On · PIN required on return" else "Off · Protect TimeLens with a PIN", true)
+        Item(SettingsPage.Lock, if (lock.enabled) "On" else "Off", true)
         DividerLine()
         Item(SettingsPage.Reports, when {
             reports.error != null -> "Check your save folder"
             reports.enabled -> "On · ${reports.format} after midnight"
-            else -> "Save HTML or JSON to a folder"
+            else -> "Excel, HTML or JSON"
         }, true)
     }
     Group("Personalize") {
-        Item(SettingsPage.Appearance, "Dashboard, icons and time display")
+        Item(SettingsPage.Appearance)
         DividerLine()
-        Item(SettingsPage.Goals, "Screen budget and productive categories")
+        Item(SettingsPage.Goals)
     }
     Group("Device & data") {
-        Item(SettingsPage.Access, "Apps, websites, notifications and storage")
+        Item(SettingsPage.Access)
         DividerLine()
-        Item(SettingsPage.Protection, "Blocking PIN and removal settings")
+        Item(SettingsPage.Protection, "Blocking PIN · Removal")
         DividerLine()
-        Item(SettingsPage.Privacy, "Pauses, exclusions and websites")
+        Item(SettingsPage.Privacy)
         DividerLine()
-        Item(SettingsPage.Storage, "Archive, export, restore and delete")
+        Item(SettingsPage.Storage)
         DividerLine()
-        Item(SettingsPage.Online, "Optional private GitHub storage")
+        Item(SettingsPage.Online, "Google Drive · GitHub")
     }
 }

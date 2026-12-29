@@ -10,6 +10,8 @@ data class RemovalStatus(
     val administrator: Boolean = false,
     val managed: Boolean = false,
     val uninstallBlocked: Boolean = false,
+    val deviceOwner: Boolean = false,
+    val clockProtected: Boolean = false,
 )
 
 /** Uses Android's explicit administration flow. Never intercepts Settings or uninstall screens. */
@@ -23,7 +25,21 @@ class RemovalProtection(private val context: Context) {
             manager.isDeviceOwnerApp(context.packageName) ||
                 manager.isProfileOwnerApp(context.packageName)
         val blocked = if (managed) manager.isUninstallBlocked(admin, context.packageName) else false
-        return RemovalStatus(active, managed, blocked)
+        val owner = manager.isDeviceOwnerApp(context.packageName)
+        return RemovalStatus(active, managed, blocked, owner, owner &&
+            manager.getUserRestrictions(admin).getBoolean(android.os.UserManager.DISALLOW_CONFIG_DATE_TIME))
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    fun protectClock(enabled: Boolean) {
+        check(manager.isDeviceOwnerApp(context.packageName) && android.os.Build.VERSION.SDK_INT >= 30)
+        val key = android.os.UserManager.DISALLOW_CONFIG_DATE_TIME
+        if (enabled) {
+            manager.setAutoTimeEnabled(admin, true)
+            manager.setAutoTimeZoneEnabled(admin, true)
+            manager.addUserRestriction(admin, key)
+        } else manager.clearUserRestriction(admin, key)
+        check(status().clockProtected == enabled)
     }
 
     fun activationIntent() =

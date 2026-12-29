@@ -15,8 +15,8 @@ android {
         applicationId = "com.veilafk.timelens"
         minSdk = 29
         targetSdk = 36
-        versionCode = 80711
-        versionName = "1.0.0"
+        versionCode = 80717
+        versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
@@ -41,6 +41,8 @@ android {
         }
         create("preview") {
             initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview.3"
             // Small, installable testing artifact, explicitly not production signing.
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
@@ -52,6 +54,7 @@ kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarg
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.activity:activity-compose:1.12.4")
+    implementation("com.google.android.gms:play-services-auth:21.5.0")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")

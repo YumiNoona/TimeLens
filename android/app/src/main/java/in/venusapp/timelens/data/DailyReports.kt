@@ -65,10 +65,10 @@ internal class DailyReports(context: Context) {
                     repo.forceArchive()
                     for (date in dates) {
                         currentCoroutineContext().ensureActive()
-                        val content = repo.dailyReport(date).render(type)
+                        val content = repo.dailyReport(date)
                         currentCoroutineContext().ensureActive()
                         if (tree != folder || (!manual && (!enabled || type != format))) return
-                        val (file, uri) = write(tree, "TimeLens-${date}.${type.extension}", type.mime, content)
+                        val (file, uri) = write(tree, "TimeLens-${date}.${type.extension}", type, content)
                         if (tree != folder) return
                         val edit = store.edit().putString("lastFile", file).putString("lastUri", uri.toString()).remove("error")
                         if (enabled && (!manual || next == date)) {
@@ -85,14 +85,15 @@ internal class DailyReports(context: Context) {
         }
     }
 
-    private fun write(tree: Uri, name: String, mime: String, body: String): Pair<String, Uri> {
+    private fun write(tree: Uri, name: String, format: ReportFormat, body: DailyReport): Pair<String, Uri> {
         val resolver = app.contentResolver
         val parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         // Create a new document. Never truncate an existing file belonging to the user.
-        val target = checkNotNull(DocumentsContract.createDocument(resolver, parent, mime, name))
+        val target = checkNotNull(DocumentsContract.createDocument(resolver, parent, format.mime, name))
         try {
-            checkNotNull(resolver.openOutputStream(target, "w")).bufferedWriter(Charsets.UTF_8).use {
-                it.write(body)
+            checkNotNull(resolver.openOutputStream(target, "w")).use {
+                if (format == ReportFormat.XLSX) ExcelReport.write(body, it)
+                else it.bufferedWriter(Charsets.UTF_8).use { writer -> writer.write(body.render(format)) }
             }
         } catch (e: Exception) {
             runCatching { DocumentsContract.deleteDocument(resolver, target) }

@@ -9,6 +9,7 @@ import android.os.Process
 import `in`.venusapp.timelens.domain.Observation
 import `in`.venusapp.timelens.domain.Session
 import `in`.venusapp.timelens.domain.UsageLedger
+import `in`.venusapp.timelens.domain.PhoneLedger
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -30,6 +31,7 @@ data class DayUsage(
     val sessions: List<Session>,
     val apps: List<AppUsage>,
     val hasAccess: Boolean,
+    val taps: List<Tap> = emptyList(),
 ) {
     val total: Long
         get() = sessions.sumOf { it.milliseconds }
@@ -41,6 +43,10 @@ data class HistoryReport(
     val daily: List<Pair<LocalDate, Long>>,
     val apps: List<AppUsage>,
     val total: Long,
+    val previous: Map<String, Long> = emptyMap(),
+    val tapCounts: Map<String, Int> = emptyMap(),
+    val previousVisits: Int = 0,
+    val longest: Map<String, Long> = emptyMap(),
 )
 
 class UsageRepository(private val context: Context, val preferences: Preferences) : AutoCloseable {
@@ -101,7 +107,7 @@ class UsageRepository(private val context: Context, val preferences: Preferences
                         )
                     }
                     .sortedByDescending { it.milliseconds }
-            DayUsage(date, sessions, apps, access)
+            DayUsage(date, sessions, apps, access, store.taps(from, until).filter { it.app !in excluded })
         }
 
     internal fun dailyReport(date: LocalDate): DailyReport = synchronized(ActivityStore.lock) {
@@ -111,7 +117,14 @@ class UsageRepository(private val context: Context, val preferences: Preferences
         val day = load(date)
         val (blocks, focus) = store.dailyCounts(from, until)
         val sites = UsageLedger.subtract(websites(date, 1), preferences.pausedSpans)
-        DailyReport(day, sites, blocks, focus, zone)
+        val events = buildList {
+            store.readableDatabase.rawQuery("SELECT app,at,reason FROM block_events WHERE at>=? AND at<? ORDER BY at",
+                arrayOf(from.toString(), until.toString())).use {
+                while (it.moveToNext()) add(BlockEvent(it.getString(0),it.getLong(1),it.getString(2)))
+            }
+        }
+        DailyReport(day, sites, blocks, focus, zone, store.signals(from, until), events,
+            if (CallSettings(context).store.getBoolean("reports",false)) context.callHistory(date,zone) else null)
     }
 
     fun installedApps(): List<InstalledApp> =
@@ -166,9 +179,17 @@ class UsageRepository(private val context: Context, val preferences: Preferences
             AppUsage(app, label(app), sessions.sumOf { it.milliseconds }, sessions.size,
                 preferences.category(app), preferences.limit(app))
         }.sortedByDescending { it.milliseconds }
+        val previous = history(end.minusDays(days.toLong()), days)
+        val zone = ZoneId.systemDefault()
+        val taps = synchronized(ActivityStore.lock) {
+            store.tapCounts(end.minusDays(days - 1L).atStartOfDay(zone).toInstant().toEpochMilli(),
+                end.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli())
+        }
         return HistoryReport(end, days,
             `in`.venusapp.timelens.domain.UsageAnalytics.daily(rows, end.minusDays(days.toLong()-1), days, ZoneId.systemDefault()),
-            apps, rows.sumOf { it.milliseconds })
+            apps, rows.sumOf { it.milliseconds },
+            previous.groupBy { it.app }.mapValues { (_, visits) -> visits.sumOf { it.milliseconds } },
+            taps, previous.size, rows.groupBy { it.app }.mapValues { (_, visits) -> visits.maxOf { it.milliseconds } })
     }
 
     fun restoreActivity(rows: List<Session>) =
@@ -260,7 +281,12 @@ class UsageRepository(private val context: Context, val preferences: Preferences
                 .filter { it.app !in excluded }
                 .map { it.copy(start = maxOf(it.start, preferences.appSince(it.app))) }
                 .filter { it.end > it.start }
-        val visible = UsageLedger.subtract(sessions, preferences.pausedSpans)
+        val unpaused = UsageLedger.subtract(sessions, preferences.pausedSpans)
+        val visible = SiteStore(context).use { sites ->
+            unpaused.groupBy { it.app }.flatMap { (app, visits) ->
+                UsageLedger.subtract(visits, sites.covered(app, from, until))
+            }.sortedBy { it.start }
+        }
         store.replaceRange(from, until, visible)
         return true
     }
@@ -278,6 +304,8 @@ class UsageRepository(private val context: Context, val preferences: Preferences
                     UsageEvents.Event.ACTIVITY_RESUMED -> Observation.Kind.RESUME
                     UsageEvents.Event.ACTIVITY_PAUSED,
                     UsageEvents.Event.ACTIVITY_STOPPED -> Observation.Kind.PAUSE
+                    UsageEvents.Event.SCREEN_INTERACTIVE -> Observation.Kind.SCREEN_ON
+                    UsageEvents.Event.KEYGUARD_HIDDEN -> Observation.Kind.UNLOCK
                     UsageEvents.Event.SCREEN_NON_INTERACTIVE -> Observation.Kind.SCREEN_OFF
                     UsageEvents.Event.KEYGUARD_SHOWN -> Observation.Kind.LOCK
                     UsageEvents.Event.DEVICE_SHUTDOWN -> Observation.Kind.SHUTDOWN
@@ -300,6 +328,30 @@ class UsageRepository(private val context: Context, val preferences: Preferences
     /**
      * Safety budgets read Android directly, independent of archive exclusions, pauses and deletion.
      */
+    fun budgetUsage(budgets: List<`in`.venusapp.timelens.domain.SharedBudget>, now: Long, onActive: (String?) -> Unit = {}): Map<String, Long> {
+        if (budgets.isEmpty() || !hasAccess()) return emptyMap()
+        val local = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+        val active = budgets.mapNotNull { b -> b.window(local)?.let { b to it } }
+        val from = active.minOfOrNull { it.second.first } ?: return emptyMap()
+        val events = observations(from, now) ?: return emptyMap()
+        val unlocked = PhoneLedger.build(events, from, now)
+        onActive(unlocked.lastOrNull()?.takeIf { it.end == now }?.app)
+        if (active.all { it.first.phone })
+            return active.associate { (b, window) -> b.id to b.used(unlocked, window) }
+        val safe = `in`.venusapp.timelens.platform.AppSafety.protectedPackages(context)
+        val rows = UsageLedger.build(events, from, now).filter { it.app !in safe }
+        val visible = SiteStore(context).use { sites ->
+            rows.groupBy { it.app }.flatMap { (app, visits) ->
+                UsageLedger.subtract(visits, sites.covered(app, from, now))
+            }
+        }
+        val playback = if (active.any { !it.first.phone && it.first.countPlayback })
+            PlaybackHistory.read(context, from, now) else emptyList()
+        return active.associate { (b, window) ->
+            b.id to b.total(if (b.phone) unlocked else visible, playback, window)
+        }
+    }
+
     fun allowanceUsage(app: String, now: Long = System.currentTimeMillis()): Long? {
         return allowanceUsages(setOf(app), now)[app]
     }

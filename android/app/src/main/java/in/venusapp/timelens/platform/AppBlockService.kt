@@ -18,6 +18,8 @@ import `in`.venusapp.timelens.domain.BlockRule
 import `in`.venusapp.timelens.domain.PinSecurity
 import `in`.venusapp.timelens.domain.WebAddress
 import `in`.venusapp.timelens.domain.ThemeMode
+import `in`.venusapp.timelens.domain.SharedBudget
+import `in`.venusapp.timelens.domain.Strength
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlinx.coroutines.*
@@ -25,14 +27,49 @@ import kotlinx.coroutines.*
 /** App switches plus opt-in, fixed-ID browser address bars. Never traverses page content. */
 class AppBlockService : AccessibilityService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val phoneEdge by lazy { PhoneEdge(this, scope) }
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: View? = null
     private var foreground = ""
     private var overlayApp = ""
     private var overlayTarget = ""
+    private var overlayReason = ""
     private var coveredAt = 0L
     private var host = ""
     private var observedAt = 0L
+    private var sample: Signal? = null
+    private var lastActivity = 0L
+    private var signalsEnabled = false
+    private val sampleTask = Runnable { sampleActivity() }
+
+    private fun sampleActivity(stop: Boolean = false) {
+        handler.removeCallbacks(sampleTask)
+        val now = System.currentTimeMillis()
+        sample?.let { old ->
+            if (now - old.start in 1..15000) scope.launch(Dispatchers.IO) {
+                runCatching {
+                    synchronized(ActivityStore.lock) {
+                        val prefs = Preferences(applicationContext)
+                        if (prefs.activitySignals && old.app !in prefs.excluded &&
+                            old.start >= maxOf(prefs.since, prefs.appSince(old.app)) &&
+                            prefs.pausedSpans.none { it.first < now && it.second > old.start })
+                            ActivityStore(applicationContext).use { it.signal(old.copy(end = now)) }
+                    }
+                }
+            }
+        }
+        sample = null
+        if (stop || !signalsEnabled || !interactive() || foreground.isBlank() || foreground in safePackages()) return
+        handler.postDelayed(sampleTask, 10_000)
+        if (overlay != null) return
+        val keyboard = runCatching {
+            windows.any { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        }.getOrNull() ?: return
+        val flags = (if (keyboard) 1 else 0) or (if (now - lastActivity >= 60000) 2 else 0) or
+            (if (Preferences(applicationContext).blocksEnabled) 4 else 0)
+        sample = Signal(now, now, foreground, flags)
+    }
+
     private var browserTask: Job? = null
     private val browserPoll =
         object : Runnable {
@@ -48,10 +85,12 @@ class AppBlockService : AccessibilityService() {
         }
     private var task: Job? = null
     private val recheck = Runnable { evaluate(foreground) }
-    private fun interactive() = getSystemService(android.os.PowerManager::class.java).isInteractive &&
+    internal fun interactive() = getSystemService(android.os.PowerManager::class.java).isInteractive &&
         !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
     private val screenChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            phoneEdge.start()
+            sampleActivity(stop = true)
             handler.removeCallbacks(browserPoll)
             handler.removeCallbacks(recheck)
             browserTask?.cancel()
@@ -60,7 +99,10 @@ class AppBlockService : AccessibilityService() {
             websiteHost = ""
             observedAt = 0
             removeOverlay()
-            if (intent.action == Intent.ACTION_USER_PRESENT && interactive()) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF && interactive()) {
+                runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()?.let { foreground=it }
+                lastActivity = System.currentTimeMillis()
+                sampleActivity()
                 pollBrowser()
                 if (Preferences(applicationContext).websiteTracking && BrowserAddressReader.supported(foreground))
                     handler.postDelayed(browserPoll, 1000)
@@ -95,17 +137,34 @@ class AppBlockService : AccessibilityService() {
         )
         configureBrowserAccess()
         ContextCompat.registerReceiver(this, screenChanges,
-            IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) },
+            IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_ON) },
             ContextCompat.RECEIVER_NOT_EXPORTED)
         BackgroundTasks.setup(this)
+        // Re-evaluate the already open app if Android restarts the service mid-session.
+        if (interactive() && Preferences(applicationContext).blocksEnabled) {
+            val current = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+            if (foreground.isEmpty() && current != null) {
+                foreground = current
+                lastActivity = System.currentTimeMillis()
+                sampleActivity()
+                evaluate(current)
+            }
+        }
     }
 
     private fun configureBrowserAccess() {
-        val enabled = Preferences(applicationContext).websiteTracking
+        phoneEdge.start()
+        val preferences = Preferences(applicationContext)
+        val enabled = preferences.websiteTracking
+        signalsEnabled = preferences.activitySignals
         serviceInfo = serviceInfo.apply {
             // Content-change events were discarded by onAccessibilityEvent anyway. Browser
             // address polling already handles SPA navigation without subscribing to page churn.
-            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                (if (preferences.tapHistory || signalsEnabled) AccessibilityEvent.TYPE_VIEW_CLICKED else 0) or
+                (if (signalsEnabled) AccessibilityEvent.TYPE_VIEW_SCROLLED else 0)
+            val windowFlag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            flags = if (signalsEnabled) flags or windowFlag else flags and windowFlag.inv()
             flags =
                 if (enabled)
                     flags or
@@ -115,6 +174,7 @@ class AppBlockService : AccessibilityService() {
                         android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
                             .inv()
         }
+        sampleActivity()
         if (!enabled) {
             host = ""
             websiteHost = ""
@@ -126,7 +186,23 @@ class AppBlockService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || !interactive()) return
         val app = event.packageName?.toString() ?: return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (app == foreground) lastActivity = System.currentTimeMillis()
+            if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || !Preferences(applicationContext).tapHistory) return
+            if (app != foreground || overlay != null || event.isPassword || app in safePackages()) return
+            val at = System.currentTimeMillis()
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    synchronized(ActivityStore.lock) {
+                        val prefs = Preferences(applicationContext)
+                        if (prefs.tapHistory && prefs.pauseTrackingUntil <= at && at >= prefs.since &&
+                            app !in prefs.excluded && at >= prefs.appSince(app))
+                            ActivityStore(applicationContext).use { it.recordTap(at, app) }
+                    }
+                }
+            }
+            return
+        }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val keyboard =
             android.provider.Settings.Secure.getString(
@@ -140,8 +216,12 @@ class AppBlockService : AccessibilityService() {
             observedAt = 0
             return
         }
-        if (overlay != null && app == packageName) return
-        if (foreground != app) {
+        // The non-focusable timer also emits window changes. It must never
+        // replace the app underneath or cancel its pending expiry check.
+        if (app == packageName && (overlay != null || phoneEdge.ownsWindow(event.windowId))) return
+        val switched = foreground != app
+        if (switched) {
+            lastActivity = System.currentTimeMillis()
             handler.removeCallbacks(browserPoll)
             browserTask?.cancel()
             host = ""
@@ -149,7 +229,9 @@ class AppBlockService : AccessibilityService() {
             observedAt = 0
         }
         foreground = app
+        if(switched)phoneEdge.changed()
         if (app != overlayApp) removeOverlay()
+        if (switched && signalsEnabled) sampleActivity()
         if (
             Preferences(applicationContext).websiteTracking && BrowserAddressReader.supported(app)
         ) {
@@ -157,6 +239,18 @@ class AppBlockService : AccessibilityService() {
             pollBrowser()
             handler.postDelayed(browserPoll, 1000)
         }
+        evaluate(app)
+    }
+
+    internal fun verifyDrawerApp(app: String) {
+        if (app.isBlank() || foreground == app || overlay != null || !interactive()) return
+        // A window event can be coalesced with the drawer opening. Confirm
+        // the foreground package with Android before correcting the timer.
+        if (runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull() != app) return
+        foreground = app
+        host = ""
+        websiteHost = ""
+        observedAt = 0
         evaluate(app)
     }
 
@@ -234,6 +328,19 @@ class AppBlockService : AccessibilityService() {
                     removeOverlay()
                     return@launch
                 }
+                val local = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+                val matching = prefs.budgets.filter { it.enabled && it.includes(app) }
+                val active = matching.filter { it.window(local) != null }
+                if (active.isNotEmpty()) guarded = app to prefs
+                val usage = if (active.isEmpty()) emptyMap() else withContext(Dispatchers.IO) {
+                    UsageRepository(applicationContext, prefs).use { it.budgetUsage(active, now) }
+                }
+                val decisions = active.associateWith {
+                    val used = usage[it.id]
+                    val reached = prefs.reached(it, it.window(local)!!.first, used)
+                    it.decision(if (reached) it.minutes * 60000L else used, now)
+                }
+                val exhausted = SharedBudget.blockingRule(decisions, usage)
                 val appRule = prefs.blockRules.firstOrNull { it.app == app && it.enabled }
                 val siteRules =
                     if (prefs.websiteTracking && host.isNotEmpty())
@@ -241,7 +348,7 @@ class AppBlockService : AccessibilityService() {
                     else emptyList()
                 val candidate = appRule?.takeIf { it.mode in listOf("strict", "comfort") }
                     ?: siteRules.firstOrNull { it.mode in listOf("strict", "comfort") }
-                guarded = candidate?.let { it.app to prefs }
+                guarded = candidate?.let { it.app to prefs } ?: guarded
                 val websiteUsage = if (siteRules.any { it.mode == "comfort" })
                     withContext(Dispatchers.IO) {
                         SiteStore(applicationContext).use { it.read(now - 86_400_000L, now) }
@@ -296,7 +403,15 @@ class AppBlockService : AccessibilityService() {
                 val blockedSite = siteDecisions.firstOrNull { it.second.blocked }
                 val rule = if (appDecision.blocked) appRule else blockedSite?.first
                 val decision = if (appDecision.blocked) appDecision else blockedSite?.second ?: BlockDecision(false)
-                if (decision.blocked && rule != null) {
+                if (exhausted != null) {
+                    val target = "budget:" + exhausted.id
+                    val opening = overlay == null || overlayTarget != target
+                    val reason = decisions.getValue(exhausted).reason
+                    showOverlay(app, reason, prefs, target, exhausted)
+                    if (opening && overlay != null) withContext(Dispatchers.IO) {
+                        UsageRepository(applicationContext, prefs).use { it.recordBlock(app, reason) }
+                    }
+                } else if (decision.blocked && rule != null) {
                     val newOpening = overlay == null || overlayTarget != rule.app
                     showOverlay(app, decision.reason, prefs, rule.app)
                     if (newOpening && overlay != null)
@@ -309,6 +424,10 @@ class AppBlockService : AccessibilityService() {
                 var next =
                     minOf(appDecision.reevaluateInMs, siteDecisions.minOfOrNull { it.second.reevaluateInMs } ?: 60_000)
                         .coerceIn(250, 60_000)
+                if (matching.isNotEmpty()) {
+                    next = minOf(next, 60_000 - now % 60_000 + 50,
+                        decisions.values.minOfOrNull { it.reevaluateInMs } ?: 60_000).coerceAtLeast(250)
+                }
                 if (appRule?.mode == "focus" && prefs.focusEnd > now)
                     next = minOf(next, prefs.focusEnd - now + 50)
                 if (appRule?.mode == "schedule") next = minOf(next, 60_000 - now % 60_000 + 50)
@@ -322,15 +441,16 @@ class AppBlockService : AccessibilityService() {
                 // A transient measurement/database error must not silently open a protected app.
                 val fallback = guarded
                 if (fallback != null && foreground == app && interactive()) {
-                    runCatching { showOverlay(app, "Unable to verify allowance · retrying", fallback.second, fallback.first) }
+                    runCatching { showOverlay(app, "Unable to verify allowance · retrying", fallback.second, fallback.first, fallback.second.budgets.firstOrNull { it.includes(app) && it.window(ZonedDateTime.now()) != null }?.copy(strength = Strength.Strict)) }
                     handler.postDelayed(recheck, 2000)
                 } else removeOverlay()
             }
         }
     }
 
-    private fun showOverlay(app: String, reason: String, prefs: Preferences, target: String = app) {
-        if (overlay != null && overlayApp == app && overlayTarget == target) return
+    private fun showOverlay(app: String, reason: String, prefs: Preferences, target: String = app, budget: SharedBudget? = null) {
+        if (overlay != null && overlayApp == app && overlayTarget == target && overlayReason == reason) return
+        overlayReason = reason
         removeOverlay()
         val dark = ThemeMode.isDark(prefs.theme,
             resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
@@ -425,14 +545,17 @@ class AppBlockService : AccessibilityService() {
             }
         val legacyPause =
             prefs.blockRules.firstOrNull { it.app == target }?.mode !in listOf("strict", "comfort")
-        if (legacyPause) {
+        if (budget?.strength == Strength.Medium && prefs.pinHash.isEmpty())
+            panel.addView(text("Set a blocking PIN in TimeLens to allow breaks.", 14f, muted))
+        if ((budget == null && legacyPause) || budget?.strength == Strength.Normal ||
+            (budget?.strength == Strength.Medium && prefs.pinHash.isNotEmpty())) {
             var pin: EditText? = null
             if (prefs.pinHash.isNotEmpty()) {
                 pin =
                     EditText(this).apply {
                         hint = "Blocking PIN"
                         setHintTextColor(Color.GRAY)
-                        setTextColor(Color.WHITE)
+                        setTextColor(ink)
                         inputType =
                             android.text.InputType.TYPE_CLASS_NUMBER or
                                 android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
@@ -441,7 +564,7 @@ class AppBlockService : AccessibilityService() {
             }
             val status = text("", 13f, Color.rgb(240, 170, 140))
             panel.addView(status)
-            button("Pause blocking for 5 minutes") {
+            button(if (budget == null) "Pause blocking for 5 minutes" else "Take a 5-minute break") {
                 if (System.currentTimeMillis() < prefs.pinRetryAt) {
                     status.text = "Too many attempts. Please wait a minute."
                     return@button
@@ -455,6 +578,14 @@ class AppBlockService : AccessibilityService() {
                             }
                     if (allowed) {
                         prefs.pinFailures = 0
+                        if (budget != null) {
+                            prefs.budgets = prefs.budgets.map {
+                                if (it == budget) it.copy(breakUntil = System.currentTimeMillis() + 300_000L) else it
+                            }
+                            removeOverlay()
+                            evaluate(foreground)
+                            return@launch
+                        }
                         prefs.blockPauseUntil = System.currentTimeMillis() + 5 * 60_000L
                         removeOverlay()
                         handler.removeCallbacks(recheck)
@@ -483,6 +614,7 @@ class AppBlockService : AccessibilityService() {
                 addView(panel)
             }
         overlay = scroll
+        phoneEdge.changed()
         overlayApp = app
         overlayTarget = target
         coveredAt = System.currentTimeMillis()
@@ -521,6 +653,7 @@ class AppBlockService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
+        if(overlay!=null && connected)phoneEdge.changed()
         checkpointCoverage(System.currentTimeMillis())
         overlay?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         overlay = null
@@ -536,8 +669,11 @@ class AppBlockService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        phoneEdge.stop()
         connected = false
+        CoroutineScope(Dispatchers.IO).launch { runCatching { LensTile.refresh(applicationContext,true) } }
         handler.removeCallbacksAndMessages(null)
+        sample = null
         task?.cancel()
         browserTask?.cancel()
         scope.cancel()

@@ -374,7 +374,7 @@ internal fun AppCard(app: AppUsage, model: AppModel) {
                         singleLine = true,
                     )
                     Text(
-                        "This is a daily goal for comparison. Set a rolling 24-hour allowance or Strict rule separately in Block.",
+                        "For enforced limits, use Block.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {

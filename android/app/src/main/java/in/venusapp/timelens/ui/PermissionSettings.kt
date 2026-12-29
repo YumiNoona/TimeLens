@@ -53,7 +53,7 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
             Text("Website tracking also needs the Accessibility service.")
     }
     SettingsGroup("Background activity") {
-        PermissionRow("Notifications", notification, "Focus session reminders") {
+        PermissionRow("Notifications", notification, "Focus reminders and time limits") {
             if (Build.VERSION.SDK_INT >= 33 && !notification) requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             else runCatching {
                 context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

@@ -31,27 +31,12 @@ internal fun TodayScreen(state: UiState, model: AppModel, onApps: () -> Unit, on
             (minOf(it.end, todayStart) - maxOf(it.start, yesterdayStart)).coerceAtLeast(0)
         }
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (state.date == LocalDate.now()) "Own your attention."
-                    else "A day in perspective.",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    "Small habits. More intentional days.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         SummaryCard(day, prefs.budget)
         Row(
             Modifier.height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Metric("Focus score", "$score%", "Your productive categories", Modifier.weight(1f))
+            Metric("Focus score", "$score%", "Productive time", Modifier.weight(1f))
             Metric(
                 "App switches",
                 UsageAnalytics.switches(day.sessions).toString(),
@@ -66,7 +51,7 @@ internal fun TodayScreen(state: UiState, model: AppModel, onApps: () -> Unit, on
             Metric(
                 "Longest session",
                 usage(UsageAnalytics.longest(day.sessions)),
-                "Continuous foreground use",
+                "In one app",
                 Modifier.weight(1f).fillMaxHeight(),
             )
             Metric(

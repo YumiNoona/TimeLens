@@ -53,9 +53,15 @@ internal fun SettingsScreen(
         when (page) {
             null -> SettingsMenu(openPage)
             SettingsPage.Lock -> AppLockSettings()
-            SettingsPage.Reports -> DailyReportSettings(state.day?.hasAccess == true, onAccess)
+            SettingsPage.Reports -> {
+                CallReportSettings()
+                DailyReportSettings(state.day?.hasAccess == true, onAccess)
+            }
             SettingsPage.Access -> PermissionSettings(model, ::guard, openPage)
-            SettingsPage.Online -> OnlineBackupSettings()
+            SettingsPage.Online -> {
+                DriveSettings(model)
+                OnlineBackupSettings()
+            }
             SettingsPage.Appearance -> {
                 SettingsGroup("Display options") {
                     SettingSwitch(
@@ -113,7 +119,7 @@ internal fun SettingsScreen(
                     }
                     Text("Productive categories", fontWeight = FontWeight.Medium)
                     Text(
-                        "Your choices define the focus score. There is no universal productive app list.",
+                        "Selected categories count toward your focus score.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Preferences.categories.chunked(2).forEach { row ->
@@ -181,7 +187,7 @@ internal fun SettingsScreen(
                         Text(if (paused) "Resume tracking" else "Pause tracking for 30 minutes")
                     }
                     Text(
-                        "Paused intervals are removed from later imports too. Exclude an app from its details card to erase its saved activity.",
+                        "Paused time stays out of history.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     prefs.excluded.sorted().forEach { app ->
@@ -206,7 +212,7 @@ internal fun SettingsScreen(
                             Text("Remove PIN")
                         }
                     Text(
-                        "This PIN guards blocking rules and pause actions. Use App lock to protect the entire app.",
+                        "Protects rule edits and pauses.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -215,10 +221,17 @@ internal fun SettingsScreen(
                 }
             }
             SettingsPage.Storage -> {
+                HistoryBackupPanel(model)
                 SettingsGroup("Tracking & storage") {
+                    SettingSwitch("Keyboard & idle estimates", "Keyboard visibility and estimated idle time. No typing recorded.", prefs.activitySignals) { enabled ->
+                        model.edit { it.preferences.activitySignals = enabled }
+                    }
+                    SettingSwitch("Tap history", "Saves app and tap time only.", prefs.tapHistory) { enabled ->
+                        model.edit { it.preferences.tapHistory = enabled }
+                    }
                     SettingSwitch(
                         "Background archival",
-                        "Android schedules a local import about every 15 minutes; battery controls can defer it",
+                        "About every 15 minutes",
                         prefs.backgroundArchive,
                         { value -> model.edit { it.preferences.backgroundArchive = value } },
                     )
@@ -247,14 +260,14 @@ internal fun SettingsScreen(
                         }
                     }
                     Text(
-                        "This only affects history inside TimeLens. Saved reports stay in your folder.",
+                        "Exported files stay in your folder.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 SettingsGroup("Export app activity") {
                     Text(
-                        "Ends on ${state.date}. JSON and CSV contain app activity; website observations are stored separately. Files contain private activity; choose where to save them.",
+                        "App activity through ${state.date} · Private file",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(
@@ -357,7 +370,7 @@ internal fun SettingsScreen(
                         singleLine = true,
                     )
                     Text(
-                        "Keep your PIN safe. You can always disable the service from Android settings.",
+                        "Keep your PIN safe.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }

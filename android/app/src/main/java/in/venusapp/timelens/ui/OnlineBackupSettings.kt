@@ -32,11 +32,11 @@ internal fun OnlineBackupSettings() {
         onDispose { backup.store.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val enabled = remember(revision) { backup.enabled }
-    SettingsGroup("Online usage backup") {
-        Text(if (enabled) "On · ${backup.repository}" else "Off · Your data stays on this phone until you connect.")
-        Text("Save daily JSON reports to your private GitHub repository. Reports include recorded app and website visits. Anyone with repository access can read them.",
+    SettingsGroup("GitHub backup") {
+        Text(if (enabled) "On · ${backup.repository}" else "GitHub backup is off.")
+        Text("Daily JSON reports · Private repository only",
             style = MaterialTheme.typography.bodyMedium)
-        Text("This backs up usage reports. PINs, blocking rules and preferences are excluded. JSON restore currently imports app activity only.",
+        Text("Restore imports app usage only.",
             style = MaterialTheme.typography.bodySmall)
         if (!enabled) Button(onClick = { setup = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Set up online backup")
@@ -58,7 +58,7 @@ internal fun OnlineBackupSettings() {
                 busy = true
                 scope.launch { try { withContext(Dispatchers.IO) { backup.disconnect() } } finally { busy = false } }
             }, modifier = Modifier.fillMaxWidth()) { Text("Turn off & disconnect") }
-            Text("Disconnecting removes the saved token from this phone. Existing files and Git history stay on GitHub.",
+            Text("Disconnect keeps existing reports on GitHub.",
                 style = MaterialTheme.typography.bodySmall)
         }
     }

@@ -9,6 +9,8 @@ data class Observation(
     enum class Kind {
         RESUME,
         PAUSE,
+        SCREEN_ON,
+        UNLOCK,
         SCREEN_OFF,
         LOCK,
         SHUTDOWN,
@@ -75,6 +77,7 @@ object UsageLedger {
                     Observation.Kind.PAUSE ->
                         if (current?.app == event.app && current?.activity == event.activity)
                             close(event.at)
+                    Observation.Kind.SCREEN_ON, Observation.Kind.UNLOCK -> Unit
                     else -> close(event.at)
                 }
             }

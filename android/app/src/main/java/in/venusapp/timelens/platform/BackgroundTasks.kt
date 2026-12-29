@@ -9,6 +9,8 @@ import android.os.Build
 import `in`.venusapp.timelens.MainActivity
 import `in`.venusapp.timelens.R
 import `in`.venusapp.timelens.data.OnlineBackup
+import `in`.venusapp.timelens.data.HistoryBackup
+import `in`.venusapp.timelens.data.DriveSync
 import `in`.venusapp.timelens.data.DailyReports
 import `in`.venusapp.timelens.data.Preferences
 import `in`.venusapp.timelens.data.UsageRepository
@@ -21,7 +23,7 @@ object BackgroundTasks {
     fun setup(context: Context) {
         val prefs = Preferences(context)
         val jobs = context.getSystemService(JobScheduler::class.java)
-        if (prefs.backgroundArchive || DailyReports(context).enabled || OnlineBackup(context).enabled) {
+        if (DriveSync(context).enabled || prefs.backgroundArchive || HistoryBackup(context).enabled || DailyReports(context).enabled || OnlineBackup(context).enabled) {
             if (jobs.getPendingJob(ARCHIVE_JOB) == null)
                 jobs.schedule(
                     JobInfo.Builder(
@@ -68,7 +70,7 @@ object BackgroundTasks {
         }
     }
 
-    fun notify(context: Context, title: String, message: String, id: Int = 80402) {
+    fun notify(context: Context, title: String, message: String, id: Int = 80402, channel: String = CHANNEL) {
         if (
             Build.VERSION.SDK_INT >= 33 &&
                 context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -87,7 +89,7 @@ object BackgroundTasks {
                 .getSystemService(NotificationManager::class.java)
                 .notify(
                     id,
-                    Notification.Builder(context, CHANNEL)
+                    Notification.Builder(context, channel)
                         .setSmallIcon(R.drawable.ic_notification)
                         .setContentTitle(title)
                         .setContentText(message)
@@ -134,8 +136,11 @@ class ArchiveJobService : JobService() {
                     if (prefs.backgroundArchive)
                         UsageRepository(applicationContext, prefs).use { it.forceArchive() }
                     BackgroundTasks.finishFocus(applicationContext)
+                    runCatching { LensTile.refresh(applicationContext) }
                     DailyReports(applicationContext).runDue()
                     OnlineBackup(applicationContext).runDue()
+                    runCatching { HistoryBackup(applicationContext).save() }.onFailure { retry = true }
+                    DriveSync(applicationContext).runDue()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

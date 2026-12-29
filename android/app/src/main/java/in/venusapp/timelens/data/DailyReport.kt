@@ -9,7 +9,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class ReportFormat(val extension: String, val mime: String) {
-    HTML("html", "text/html"), JSON("json", "application/json")
+    HTML("html", "text/html"), JSON("json", "application/json"), XLSX("xlsx", ExcelReport.MIME)
 }
 
 internal data class DailyReport(
@@ -18,6 +18,9 @@ internal data class DailyReport(
     val blocks: Int,
     val focus: Int,
     val zone: ZoneId,
+    val signals: List<Signal> = emptyList(),
+    val events: List<BlockEvent> = emptyList(),
+    val calls: CallHistory? = null,
 ) {
     private val hourly = UsageAnalytics.hourly(day.sessions, day.date, zone)
     private val domains = sites.groupBy { it.app }.entries.sortedByDescending { entry ->
@@ -30,10 +33,23 @@ internal data class DailyReport(
     fun render(format: ReportFormat) = when (format) {
         ReportFormat.JSON -> json()
         ReportFormat.HTML -> html()
+        ReportFormat.XLSX -> error("Use ExcelReport.write for binary output")
     }
 
     // Keep the app-session fields compatible with the existing JSON restore flow.
     private fun json() = JSONObject(Export.json(day)).apply {
+        calls?.let { history ->
+            put("callLogAvailable",history.available)
+            if(history.available) {
+                put("callSeconds",history.seconds)
+                put("nonExemptSeconds",history.counted)
+                put("calls",JSONArray().apply { history.rows.forEach { row ->
+                    put(JSONObject().put("at",Instant.ofEpochMilli(row.at).toString()).put("maskedNumber",row.number)
+                        .put("direction",row.direction).put("outcome",row.outcome).put("seconds",row.seconds)
+                        .put("alwaysAllowed",row.allowed).put("video",row.video).put("wifi",row.wifi))
+                } })
+            }
+        }
         put("timezone", zone.id)
         put("usageAccessAtExport", day.hasAccess)
         put("appMilliseconds", day.total)
@@ -133,6 +149,19 @@ internal data class DailyReport(
                 append("<tr><td>${escape(appNames[it.app] ?: it.app)}</td><td>${time(it.start)}</td><td>${time(it.end)}</td></tr>")
             }
             append("</table></details>")
+        }
+        calls?.let { history ->
+            append("<section><h2>Calls · ${history.summary}</h2>")
+            if(history.available){
+                append("<p>Outside exceptions · ${duration(history.counted*1000)}</p>")
+                table("Call","Local time","Duration")
+                history.rows.forEach { row ->
+                    val tags=listOfNotNull(if(row.allowed)"Allowed" else null,if(row.video)"Video" else null,if(row.wifi)"Wi-Fi" else null)
+                    append("<tr><td>${escape(row.number)}<small>${row.direction} · ${row.outcome} ${tags.joinToString(" ")}</small></td><td>${time(row.at)}</td><td>${duration(row.seconds*1000)}</td></tr>")
+                }
+                append("</table>")
+            }
+            append("</section>")
         }
         timeline("App", day.sessions, names)
         timeline("Website", sites, emptyMap())

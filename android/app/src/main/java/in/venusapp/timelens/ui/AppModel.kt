@@ -38,6 +38,7 @@ data class UiState(
     val blocksToday: Int = 0,
     val blocksWeek: Int = 0,
     val webHistory: List<Session> = emptyList(),
+    val budgetUsage: Map<String, Long> = emptyMap(),
     val allowances: Map<String, Long?> = emptyMap(),
     val historyRange: Int = 7,
     val report: HistoryReport? = null,
@@ -62,6 +63,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     val state = mutable.asStateFlow()
 
     fun refresh(date: LocalDate = mutable.value.date, force: Boolean = false) {
+        if (force) reportCache = null
         // Timer ticks must not repeatedly cancel a slow refresh before it can finish.
         if (!force && refreshJob?.isActive == true && date == mutable.value.date) return
         refreshJob?.cancel()
@@ -122,6 +124,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                                 blocksToday = repository.blockedCount(1),
                                 blocksWeek = repository.blockedCount(7),
                                 webHistory = repository.websites(date, 1),
+                                budgetUsage = repository.budgetUsage(preferences.budgets, now),
                                 allowances =
                                     comfortRules.associate { rule ->
                                         rule.app to
@@ -170,6 +173,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                     reportCache = null
                     BackgroundTasks.setup(getApplication())
                     AppBlockService.changed(getApplication())
+                    viewModelScope.launch(Dispatchers.IO) { runCatching { `in`.venusapp.timelens.platform.LensTile.refresh(getApplication()) } }
                 }
                 mutable.value = mutable.value.copy(revision = mutable.value.revision + 1)
                 if (refreshActivity) refresh(force = true)
@@ -211,7 +215,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setHistoryRange(days: Int) {
-        if (days !in listOf(7, 30, 90, 365) || days == mutable.value.historyRange) return
+        if (days !in 1..365 || days == mutable.value.historyRange) return
         mutable.value = mutable.value.copy(historyRange = days)
         loadReport()
     }

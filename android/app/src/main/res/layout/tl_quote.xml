@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tile" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="16dp" android:gravity="center_vertical" android:background="@drawable/tl_quote">
+    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="DAILY NOTE" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#BCE98F" android:textStyle="bold"/>
+    <TextView android:id="@+id/amount" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Make space for quiet." android:textColor="#FFFFFF" android:textSize="19sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="A thought for today" android:textSize="13sp" android:textColor="#BCE98F" android:maxLines="2"/>
+</LinearLayout>

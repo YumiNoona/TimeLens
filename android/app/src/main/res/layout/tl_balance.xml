@@ -1,0 +1,8 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tile" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="16dp" android:gravity="center_vertical" android:background="@drawable/tl_balance">
+    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PHONE LIMIT" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#CBC2FF" android:textStyle="bold"/>
+    <TextView android:id="@+id/amount" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="0:58:00" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
+    <Chronometer android:id="@+id/countdown" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:visibility="gone"/>
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="102 of 120 min used" android:textSize="13sp" android:textColor="#CBC2FF" android:maxLines="2"/>
+</LinearLayout>

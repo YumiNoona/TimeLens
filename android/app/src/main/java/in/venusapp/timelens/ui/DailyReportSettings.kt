@@ -49,7 +49,7 @@ internal fun DailyReportSettings(hasAccess: Boolean, onAccess: () -> Unit) {
     }
 
     SettingsGroup("Save a daily summary") {
-        Text("One file per day with hourly activity, app visits, observed websites, blocks and completed focus sessions.",
+        Text("One report per day.",
             style = MaterialTheme.typography.bodyMedium)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ReportFormat.entries.forEach { option ->
@@ -63,12 +63,13 @@ internal fun DailyReportSettings(hasAccess: Boolean, onAccess: () -> Unit) {
             }
         }
         Text(if (format == ReportFormat.HTML) "HTML opens in a browser with a chart and visit timelines."
+            else if (format == ReportFormat.XLSX) "Excel · Activity, visits and hourly totals"
             else "JSON includes exact timestamps and supports app activity restore.",
             style = MaterialTheme.typography.bodySmall)
         HorizontalDivider()
         if (folder != null) Text(DocumentsContract.getTreeDocumentId(folder).removePrefix("primary:"),
             style = MaterialTheme.typography.titleSmall)
-        Text("Choose a private folder. Reports are readable outside TimeLens, even with app lock on. A cloud folder may sync them.",
+        Text("Reports are readable outside TimeLens.",
             style = MaterialTheme.typography.bodySmall)
         Button(enabled = !busy, onClick = {
             runCatching { picker.launch(folder) }.onFailure { message = "Folder picker unavailable." }
@@ -80,8 +81,8 @@ internal fun DailyReportSettings(hasAccess: Boolean, onAccess: () -> Unit) {
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (folder != null) {
             SettingSwitch("Save automatically",
-                if (enabled) "Next report covers $next. Android saves it after midnight when background work can run."
-                else "Start with today’s activity. Missed days are saved when the phone can run the job.",
+                if (enabled) "Next report · $next after midnight"
+                else "Starts today. Missed reports save later.",
                 enabled, reports::setEnabled)
             OutlinedButton(enabled = !busy, onClick = {
                 busy = true
@@ -114,9 +115,9 @@ internal fun DailyReportSettings(hasAccess: Boolean, onAccess: () -> Unit) {
             Text("Usage access is off. App totals may be incomplete.")
             OutlinedButton(onClick = onAccess, modifier = Modifier.fillMaxWidth()) { Text("Enable usage access") }
         }
-        Text("Reports use saved activity. Website visits require website tracking in Block → Web. Website time overlaps browser use and is shown separately.",
+        Text("Website time overlaps browser use.",
             style = MaterialTheme.typography.bodyMedium)
-        Text("Disconnecting a folder stops automatic saves. Existing files stay in that folder.",
+        Text("Saved reports stay in the folder.",
             style = MaterialTheme.typography.bodySmall)
     }
 }

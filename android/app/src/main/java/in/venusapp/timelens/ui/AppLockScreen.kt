@@ -60,7 +60,6 @@ internal fun AppLockSettings() {
     var action by remember { mutableStateOf<PinAction?>(null) }
     var enabled by remember { mutableStateOf(lock.enabled) }
     SettingsGroup(if (enabled) "App lock is on" else "App lock is off") {
-        Text("Require a PIN every time you open or return to TimeLens. App lock also hides your screen in Recents and prevents screenshots.")
         Button(onClick = { action = if (enabled) PinAction.Change else PinAction.Set },
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Icon(Icons.Outlined.Lock, null)
@@ -69,8 +68,6 @@ internal fun AppLockSettings() {
         }
         if (enabled) OutlinedButton(onClick = { action = PinAction.Remove },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Turn off app lock") }
-        Text("This PIN is separate from the blocking PIN. It protects TimeLens on this phone. Files saved outside the app stay readable.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     action?.let { edit ->
         AlertDialog(
@@ -93,6 +90,7 @@ internal fun AppLockSettings() {
 
 @Composable
 private fun AppPinForm(lock: AppLock, action: PinAction, done: () -> Unit) {
+    val context = LocalContext.current
     var current by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
     var repeat by remember { mutableStateOf("") }
@@ -121,7 +119,7 @@ private fun AppPinForm(lock: AppLock, action: PinAction, done: () -> Unit) {
                     error = "Incorrect app PIN. Try again."
                 } else {
                     if (action != PinAction.Unlock)
-                        withContext(Dispatchers.IO) { lock.set(if (creating) next else null) }
+                        withContext(Dispatchers.IO) { lock.set(if (creating) next else null); `in`.venusapp.timelens.platform.LensTile.refresh(context) }
                     done()
                 }
             } catch (e: CancellationException) { throw e }
@@ -140,8 +138,9 @@ private fun AppPinForm(lock: AppLock, action: PinAction, done: () -> Unit) {
     }
     if (verify) Field(if (creating) "Current app PIN" else "App PIN", current, !creating) { current = it }
     if (creating) {
-        Text("Choose 4–12 digits you can remember. There is no PIN recovery. Clearing app data erases your local history.",
+        Text("4–12 digits · No PIN recovery.",
             style = MaterialTheme.typography.bodyMedium)
+        Text("Separate from your blocking PIN. Exports stay readable.", style = MaterialTheme.typography.bodySmall)
         Field("New app PIN", pin, false) { pin = it }
         Field("Confirm app PIN", repeat, true) { repeat = it }
     }

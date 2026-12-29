@@ -58,10 +58,6 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
     ) {
         item(key = "block-header") {
             Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                SectionTitle(
-                    "Make room for life.",
-                    "Choose an allowance or keep distractions closed.",
-                )
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
                         SettingSwitch(
@@ -81,16 +77,15 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                                 Spacer(Modifier.width(8.dp))
                                 Text("Set up blocking")
                             }
-                        Text(
-                            "Comfort · a time allowance in the last 24 hours\nStrict · no access while the rule is enabled",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
                 BlockSectionSelector(section) { section = it }
             }
         }
+        if (section == 0) item(key = "shared-budgets") {
+            BudgetPanel(model, state, safe, ::guard)
+        }
+        if (section == 0) item(key = "calls") { CallPanel(::guard) }
         if (section < 2) {
             if (section == 1)
                 item(key = "website-controls") {
@@ -106,7 +101,7 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                         InfoCard(
                             "Supported browser integration",
                             `in`.venusapp.timelens.domain.BrowserCatalog.description +
-                                " adapters read known address bars only. Browser versions, hidden bars and private browsing can leave gaps. Rules include subdomains and all matching allowances apply. Website time is a subset of browser app time.",
+                                " · Requires a visible address bar.",
                         )
                         if (prefs.websiteTracking && !AppBlockService.connected)
                             TextButton(onClick = ::openAccess) {
@@ -279,13 +274,6 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                 }
             }
         }
-        item(key = "block-boundary") {
-            Text(
-                "Strict removes the pause shortcut. Rules can be edited here; a PIN can protect changes. Android always lets the phone owner disable the service.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
     if (bulk)
         BulkRulesDialog(
@@ -318,7 +306,7 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
             title = { Text("Enable app blocking?") },
             text = {
                 Text(
-                    "TimeLens uses Android Accessibility to detect app switches and cover selected apps. Website address-bar access is a separate opt-in. Online backup sends recorded usage only after you enable it in Settings. Android may ask you to allow restricted settings for a downloaded APK."
+                    "TimeLens uses Android Accessibility to detect app switches and cover selected apps. Keyboard visibility and idle estimates, tap times and website address-bar access each require separate opt-in. Online backup sends recorded usage only after you enable it in Settings. Android may ask you to allow restricted settings for a downloaded APK."
                 )
             },
             confirmButton = {
@@ -557,9 +545,9 @@ private fun BlockRuleEditor(
                 }
                 Text(
                     if (mode == "strict")
-                        "Always blocked while this rule and blocking are enabled. There is no pause button on the banner."
+                        "Always blocked · No pauses"
                     else
-                        "A rolling 24-hour allowance. Time becomes available as earlier use leaves the 24-hour window.",
+                        "Resets as usage ages past 24 hours.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (mode == "comfort")
@@ -583,7 +571,7 @@ private fun BlockRuleEditor(
                     )
                 if (web)
                     Text(
-                        "Includes this domain and its subdomains. Measures only browser time that TimeLens can observe.",
+                        "Includes subdomains while tracking is on.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 TextButton(onClick = onDelete) {

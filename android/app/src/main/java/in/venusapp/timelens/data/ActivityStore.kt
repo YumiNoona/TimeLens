@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import `in`.venusapp.timelens.domain.Session
 
-class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db", null, 2) {
+class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db", null, 4) {
     init {
         setWriteAheadLoggingEnabled(true)
     }
@@ -21,10 +21,57 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
         )
         db.execSQL("CREATE INDEX sessions_end ON sessions(end)")
         createAdditionalTables(db)
+        createTaps(db)
+        createSignals(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createAdditionalTables(db)
+        if (oldVersion < 3) createTaps(db)
+        if (oldVersion < 4) createSignals(db)
+    }
+
+    private fun createSignals(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE signals(start INTEGER PRIMARY KEY,end INTEGER NOT NULL,app TEXT NOT NULL,flags INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX signals_end ON signals(end)")
+    }
+
+    fun signal(row: Signal) {
+        val db = writableDatabase
+        val args = arrayOf(row.start.toString(), row.app, row.flags.toString())
+        val start = db.rawQuery("SELECT start FROM signals WHERE end=? AND app=? AND flags=? LIMIT 1", args).use {
+            if (it.moveToFirst()) it.getLong(0) else row.start
+        }
+        db.execSQL("INSERT OR REPLACE INTO signals VALUES(?,?,?,?)", arrayOf(start, row.end, row.app, row.flags))
+    }
+
+    fun signals(from: Long, until: Long): List<Signal> = buildList {
+        readableDatabase.rawQuery("SELECT start,end,app,flags FROM signals WHERE end>? AND start<? ORDER BY start",
+            arrayOf(from.toString(), until.toString())).use {
+            while (it.moveToNext()) add(Signal(maxOf(from,it.getLong(0)), minOf(until,it.getLong(1)), it.getString(2), it.getInt(3)))
+        }
+    }
+
+    private fun createTaps(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS taps(at INTEGER NOT NULL, app TEXT NOT NULL, PRIMARY KEY(at,app))")
+    }
+
+    fun recordTap(at: Long, app: String) {
+        writableDatabase.execSQL("INSERT OR IGNORE INTO taps(at,app) VALUES(?,?)", arrayOf(at, app))
+    }
+
+    fun taps(from: Long, until: Long): List<Tap> = buildList {
+        readableDatabase.rawQuery("SELECT at,app FROM taps WHERE at>=? AND at<? ORDER BY at DESC",
+            arrayOf(from.toString(), until.toString())).use {
+            while (it.moveToNext()) add(Tap(it.getLong(0), it.getString(1)))
+        }
+    }
+
+    fun tapCounts(from: Long, until: Long): Map<String,Int> = buildMap {
+        readableDatabase.rawQuery("SELECT app,count(*) FROM taps WHERE at>=? AND at<? GROUP BY app",
+            arrayOf(from.toString(), until.toString())).use {
+            while (it.moveToNext()) put(it.getString(0), it.getInt(1))
+        }
     }
 
     private fun createAdditionalTables(db: SQLiteDatabase) {
@@ -98,17 +145,23 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
     }
 
     fun prune(cutoff: Long) {
+        writableDatabase.delete("signals", "end <= ?", arrayOf(cutoff.toString()))
+        writableDatabase.delete("taps", "at < ?", arrayOf(cutoff.toString()))
         writableDatabase.delete("sessions", "end <= ?", arrayOf(cutoff.toString()))
         writableDatabase.delete("block_events", "at < ?", arrayOf(cutoff.toString()))
         writableDatabase.delete("focus_sessions", "end < ?", arrayOf(cutoff.toString()))
     }
 
     fun exclude(app: String) {
+        writableDatabase.delete("signals", "app = ?", arrayOf(app))
+        writableDatabase.delete("taps", "app = ?", arrayOf(app))
         writableDatabase.delete("sessions", "app = ?", arrayOf(app))
         writableDatabase.delete("block_events", "app = ?", arrayOf(app))
     }
 
     fun clear() {
+        writableDatabase.delete("signals", null, null)
+        writableDatabase.delete("taps", null, null)
         writableDatabase.delete("sessions", null, null)
         writableDatabase.delete("block_events", null, null)
         writableDatabase.delete("focus_sessions", null, null)
@@ -194,5 +247,13 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
         val lock = Any()
     }
 }
+
+data class Signal(val start: Long, val end: Long, val app: String, val flags: Int) {
+    val keyboard get() = flags and 1 != 0
+    val idle get() = flags and 2 != 0
+    val blocking get() = flags and 4 != 0
+}
+
+data class Tap(val at: Long, val app: String)
 
 data class BlockEvent(val app: String, val at: Long, val reason: String)

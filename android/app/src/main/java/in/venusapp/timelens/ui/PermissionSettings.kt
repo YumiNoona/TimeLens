@@ -21,11 +21,10 @@ import `in`.venusapp.timelens.data.UsageRepository
 import `in`.venusapp.timelens.platform.AppBlockService
 
 @Composable
-internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
+internal fun PermissionSettings(model: AppModel,
     openPage: (SettingsPage) -> Unit) {
     val context = LocalContext.current
     var revision by remember { mutableIntStateOf(0) }
-    var consent by remember { mutableStateOf(false) }
     var accessConsent by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { revision++ }
@@ -37,24 +36,27 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
     val packageUri = Uri.parse("package:${context.packageName}")
     val usage = remember(revision) { UsageRepository(context, model.preferences).use { it.hasAccess() } }
     val notification = remember(revision) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
+    val restricted = remember(revision) { context.getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted }
     val battery = remember(revision) { context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) }
     val alarm = remember(revision) { Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms() }
     val requestNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
 
     val phoneRoles = context.getSystemService(android.app.role.RoleManager::class.java)
+    var requestedRole by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    var declinedRole by remember { mutableStateOf<String?>(null) }
+    val chooseRole = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        declinedRole = requestedRole?.takeUnless { phoneRoles.isRoleHeld(it) }
+        requestedRole = null
+        revision++
+    }
+    val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { revision++ }
     val manager = context.getSystemService(NotificationManager::class.java)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { revision++ }
     val appInfo = { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri) }
-    SettingsGroup("Activity & websites") {
+    SettingsGroup("Activity") {
         PermissionRow("Usage access", usage, "Read app activity for your reports") { open(Settings.ACTION_USAGE_ACCESS_SETTINGS) }
         PermissionRow("Accessibility service", AppBlockService.connected,
             "Required for app blocking and website observations") { accessConsent = true }
-        SettingSwitch("Website tracking", "Allow known browser address bars to provide domain activity.",
-            model.preferences.websiteTracking) { enabled ->
-            if (enabled) consent = true else guard { model.edit { it.preferences.websiteTracking = false } }
-        }
-        if (model.preferences.websiteTracking && !AppBlockService.connected)
-            Text("Website tracking also needs the Accessibility service.")
     }
     SettingsGroup("Background activity") {
         PermissionRow("Playback access", manager.isNotificationListenerAccessGranted(
@@ -71,26 +73,40 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
         }
         if (Build.VERSION.SDK_INT >= 33 && !notification)
             TextButton(onClick = { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri) }) { Text("Open notification settings") }
-        PermissionRow("Background battery access", battery, "Allow background archival and scheduled backups") {
+        PermissionRow("Background activity", !restricted,
+            if (restricted) "Restricted · Open Battery in App info" else "Allowed by Android", "Manage") { appInfo() }
+        PermissionRow("Battery optimization", battery,
+            if (battery) "Exempt from Doze" else "Android may delay work during sleep", "Manage") {
             open(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         }
         PermissionRow("Alarms & reminders", alarm, "Optional precise focus timers") {
             if (Build.VERSION.SDK_INT >= 31) open(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, packageUri)
         }
-        Text("Android can defer report saves and backups while the phone sleeps.")
+
     }
     if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY)) {
-        SettingsGroup("Phone calls · optional") {
+        SettingsGroup("Phone calls") {
+            Text("Keep your current dialer. Choose TimeLens for incoming and outgoing calls and allow call log access for daily limits.", style = MaterialTheme.typography.bodySmall)
             for ((id, title, description) in listOf(
-                Triple(android.app.role.RoleManager.ROLE_CALL_SCREENING, "Incoming calls", "Screen new calls"),
-                Triple(android.app.role.RoleManager.ROLE_CALL_REDIRECTION, "Outgoing calls", "Check new calls before dialing"),
-                Triple(android.app.role.RoleManager.ROLE_DIALER, "Default Phone app", "Replaces your dialer to end active calls at the limit")
-            )) if (phoneRoles.isRoleAvailable(id)) {
+                Triple(android.app.role.RoleManager.ROLE_CALL_SCREENING, "Incoming calls", "Caller ID & spam · Filter new calls"),
+                Triple(android.app.role.RoleManager.ROLE_CALL_REDIRECTION, "Outgoing calls", "Call redirection · Check before dialing"),
+                Triple(android.app.role.RoleManager.ROLE_DIALER, "Default Phone app", "Optional · Replaces your dialer to end active calls")
+            )) {
+                if (!phoneRoles.isRoleAvailable(id)) {
+                    Text("$title · Unavailable on this phone")
+                    continue
+                }
                 val held = phoneRoles.isRoleHeld(id)
-                PermissionRow(title, held, description) {
+                PermissionRow(title, held, description, if (held) "Manage" else "Choose") {
                     if (held) open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                    else runCatching { context.startActivity(phoneRoles.createRequestRoleIntent(id)) }
-                        .onFailure { open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }
+                    else runCatching {
+                        requestedRole = id
+                        chooseRole.launch(phoneRoles.createRequestRoleIntent(id))
+                    }.onFailure { requestedRole = null; declinedRole = id }
+                }
+                if (!held && declinedRole == id) {
+                    Text("No change. Check whether Android lists TimeLens for this role.", style = MaterialTheme.typography.bodySmall)
+                    TextButton({ open(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) }) { Text("Open default apps") }
                 }
             }
             for ((id, title, description) in listOf(
@@ -109,13 +125,28 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
         }
     }
     SettingsGroup("Family sharing") {
+        if (notification && !`in`.venusapp.timelens.platform.FamilyService.allowed(context)) {
+            PermissionRow("Sharing notification", false, "Turn on the Family sharing channel") {
+                runCatching {
+                    context.startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, `in`.venusapp.timelens.platform.FamilyService.CHANNEL))
+                }.onFailure { appInfo() }
+            }
+        }
         val precise = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        PermissionRow("Precise location", precise, "Only while sharing with TimeJudge") {
-            if (precise) appInfo() else openPage(SettingsPage.Family)
+        Text("Start sharing separately in Family. TimeJudge can keep 500 days of locations.", style = MaterialTheme.typography.bodySmall)
+        PermissionRow("Precise location", precise, "For live location while sharing") {
+            if (precise) appInfo() else location.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
         }
-        PermissionRow("Background location", `in`.venusapp.timelens.platform.FamilyService.background(context),
-            "Optional · Resume after reboot") { appInfo() }
+        val background = `in`.venusapp.timelens.platform.FamilyService.background(context)
+        PermissionRow("Background location", background,
+            if (precise) "Allow all the time to resume sharing after reboot" else "Allow precise location first", "Manage") {
+            if (precise && !background && Build.VERSION.SDK_INT == 29) permission.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+            else appInfo()
+        }
+        TextButton(onClick = appInfo) { Text("Review location in App info") }
     }
     SettingsGroup("Device management") {
         val admin = remember(revision) { runCatching {
@@ -127,25 +158,15 @@ internal fun PermissionSettings(model: AppModel, guard: (() -> Unit) -> Unit,
         }
         OutlinedButton(onClick = appInfo, modifier = Modifier.fillMaxWidth()) { Text("All Android app permissions") }
     }
-    SettingsGroup("Files, sharing & online access") {
-        Text("Grant access to a report folder through Android’s picker. Sharing uses Android’s share sheet and needs no separate permission.")
-        OutlinedButton(onClick = { openPage(SettingsPage.Reports) }, modifier = Modifier.fillMaxWidth()) { Text("Choose report folder") }
-        OutlinedButton(onClick = { openPage(SettingsPage.Online) }, modifier = Modifier.fillMaxWidth()) { Text("Online backup access") }
-        OutlinedButton(onClick = { openPage(SettingsPage.Family) }, modifier = Modifier.fillMaxWidth()) { Text("Family sharing") }
-    }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (accessConsent || consent) AlertDialog(
-        onDismissRequest = { consent = false; accessConsent = false },
-        title = { Text(if (consent) "Allow website observations?" else "Enable Accessibility service?") },
-        text = { Text(if (consent)
-            "TimeLens reads known browser address bars to record domains and visit time, including private tabs if exposed by the browser. Hidden address bars can leave gaps. Passwords, page contents, URL paths and queries are excluded. Online backup includes these saved domain observations only when you enable it."
-            else "TimeLens uses Accessibility to detect app switches and enforce your blocking rules. Reading browser address bars requires the separate Website tracking switch. Android may require Allow restricted settings in App info before enabling a downloaded app’s service.") },
-        confirmButton = { TextButton(onClick = {
-            if (consent) model.edit { it.preferences.websiteTracking = true }
-            else open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            consent = false
+    if (accessConsent) AlertDialog(
+        onDismissRequest = { accessConsent = false },
+        title = { Text("Enable Accessibility service?") },
+        text = { Text("TimeLens uses Accessibility to detect app switches and enforce blocking rules. Website tracking requires a separate opt-in in Block → Settings. Android may require Allow restricted settings in App info.") },
+        confirmButton = { TextButton({
             accessConsent = false
-        }) { Text(if (consent) "Allow website tracking" else "Open Android settings") } },
-        dismissButton = { TextButton(onClick = { consent = false; accessConsent = false }) { Text("Cancel") } },
+            open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        }) { Text("Open Android settings") } },
+        dismissButton = { TextButton({ accessConsent = false }) { Text("Cancel") } }
     )
 }

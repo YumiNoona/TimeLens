@@ -19,7 +19,7 @@ import `in`.venusapp.timelens.platform.*
 import kotlinx.coroutines.*
 
 @Composable
-internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
+internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit, permissions: () -> Unit) {
     val context = LocalContext.current
     val controller = remember { RemovalProtection(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -55,123 +55,115 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
             }
         }
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(
-            if (AppBlockService.connected) Icons.Outlined.VerifiedUser else Icons.Outlined.GppMaybe,
-            null,
-        )
-        Text(
-            if (AppBlockService.connected) "Blocking service connected"
-            else "Blocking service needs attention"
-        )
+    @Composable
+    fun Status(label: String, on: Boolean, yes: String, no: String) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(if (on) Icons.Outlined.CheckCircle else Icons.Outlined.Info, null,
+                Modifier.size(19.dp), tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Text(if(on) yes else no, style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
-    Text(
-        if (model.preferences.pinHash.isNotEmpty()) "Blocking PIN is set"
-        else "Set a blocking PIN to protect changes made inside TimeLens.",
-        style = MaterialTheme.typography.bodySmall,
-    )
     var usage by remember { mutableStateOf(false) }
     LaunchedEffect(revision) {
         usage = withContext(Dispatchers.IO) {
             `in`.venusapp.timelens.data.UsageRepository(context.applicationContext, model.preferences).use { it.hasAccess() }
         }
     }
-    Text(if (usage) "Usage access granted" else "Usage access missing · time cannot be measured")
-    Text(if (model.preferences.blocksEnabled) "Blocking enabled" else "Blocking switched off")
-    Text("Strict limits reset at the next window.",
-        style = MaterialTheme.typography.bodySmall)
-    val policy = status
-    if (policy == null)
-        Text("Checking Android protection…", style = MaterialTheme.typography.bodySmall)
-    else if (policy.managed) {
-        if (policy.deviceOwner) {
-            SettingSwitch("Allow new app installs", "Android policy for this managed user",
-                !policy.installsBlocked) { allow ->
-                if (!allow && model.preferences.pinHash.isEmpty()) error = "Set a blocking PIN first."
-                else guard { if (!busy) update { controller.restrictInstalls(!allow) } }
-            }
-        }
-        if (policy.deviceOwner && android.os.Build.VERSION.SDK_INT >= 30) {
-            SettingSwitch("Protect clock and time zone",
-                "Prevent manual clock changes.",
-                policy.clockProtected) { enabled ->
-                guard { if (!busy) update { controller.protectClock(enabled) } }
-            }
-        }
-        Text(if (policy.deviceOwner) "Fully managed device" else "Managed profile only", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "TimeLens is an authorized device or profile owner. Android can enforce uninstall blocking in this managed scope. Your administrator also controls removal.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        SettingSwitch(
-            "Prevent uninstall",
-            "Enforced by Android device policy",
-            policy.uninstallBlocked,
-        ) { enabled ->
-            guard {
-                if (enabled) confirm = true else update { controller.setManagedBlock(false) }
-            }
-        }
-        if (policy.uninstallBlocked)
-            OutlinedButton(
-                enabled = !busy,
-                onClick = { guard { update { controller.setManagedBlock(false) } } },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Release uninstall policy")
-            }
-        Text(
-            "Turning this policy off does not remove device or profile ownership. The provisioning administrator may still need to release the device before uninstalling.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    } else {
-        Text(
-            if (policy.administrator) "Extra removal step active"
-            else "Optional extra removal step",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            "Device admin can be disabled in Android Settings.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        if (policy.administrator)
-            OutlinedButton(
-                enabled = !busy,
-                onClick = { guard { update { controller.removePersonalAdministrator() } } },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Turn off extra removal step")
-            }
-        else
-            OutlinedButton(
-                enabled = !busy,
-                onClick = {
-                    guard {
-                        runCatching { activation.launch(controller.activationIntent()) }
-                            .onFailure {
-                                error =
-                                    "This Android version does not expose the administration flow."
-                            }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Outlined.Security, null)
-                Spacer(Modifier.width(8.dp))
-                Text("Add extra removal step")
-            }
-        Text(
-            "Uninstall blocking requires a managed device.",
-            style = MaterialTheme.typography.bodySmall,
-        )
+    SettingsGroup("Protection status") {
+        Status("Blocking", model.preferences.blocksEnabled, "On", "Off")
+        Status("Accessibility", AppBlockService.connected, "Connected", "Off")
+        Status("Usage access", usage, "Allowed", "Off")
+        if (!usage || !AppBlockService.connected)
+            FilledTonalButton(permissions, Modifier.fillMaxWidth()) { Text("Review permissions") }
     }
-    if (policy != null && !policy.deviceOwner)
-        Text("Android requires fully managed enrollment to restrict installations across stores.",
-            style = MaterialTheme.typography.bodySmall)
+    val policy = status
+    SettingsGroup(if (policy?.managed == true) "Device policies" else "Removal protection") {
+        if (policy == null)
+            Text("Checking Android protection…", style = MaterialTheme.typography.bodySmall)
+        else if (policy.managed) {
+            if (policy.deviceOwner) {
+                SettingSwitch("Allow new app installs", "Android policy for this managed user",
+                    !policy.installsBlocked) { allow ->
+                    if (!allow && model.preferences.pinHash.isEmpty()) error = "Set a blocking PIN first."
+                    else guard { if (!busy) update { controller.restrictInstalls(!allow) } }
+                }
+            }
+            if (policy.deviceOwner && android.os.Build.VERSION.SDK_INT >= 30) {
+                SettingSwitch("Protect clock and time zone",
+                    "Prevent manual clock changes.",
+                    policy.clockProtected) { enabled ->
+                    guard { if (!busy) update { controller.protectClock(enabled) } }
+                }
+            }
+            Text(if (policy.deviceOwner) "Fully managed device" else "Managed profile only", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "TimeLens is an authorized device or profile owner. Android can enforce uninstall blocking in this managed scope. Your administrator also controls removal.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            SettingSwitch(
+                "Prevent uninstall",
+                "Enforced by Android device policy",
+                policy.uninstallBlocked,
+            ) { enabled ->
+                guard {
+                    if (enabled) confirm = true else update { controller.setManagedBlock(false) }
+                }
+            }
+            if (policy.uninstallBlocked)
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { guard { update { controller.setManagedBlock(false) } } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Release uninstall policy")
+                }
+            Text(
+                "Turning this policy off does not remove device or profile ownership. The provisioning administrator may still need to release the device before uninstalling.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        } else {
+            Status("Device admin", policy.administrator, "On", "Off")
+            Text("Adds a confirmation before uninstalling. You can turn it off in Android settings.",
+                style = MaterialTheme.typography.bodySmall)
+            if (policy.administrator)
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = { guard { update { controller.removePersonalAdministrator() } } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Turn off device admin")
+                }
+            else
+                OutlinedButton(
+                    enabled = !busy,
+                    onClick = {
+                        guard {
+                            runCatching { activation.launch(controller.activationIntent()) }
+                                .onFailure {
+                                    error =
+                                        "This Android version does not expose the administration flow."
+                                }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.Security, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Enable device admin")
+                }
+        }
+        if (policy != null && !policy.managed)
+            Text("Install and uninstall restrictions need a managed device.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) } }) {
+            Text("Android security settings")
+        }
+    }
     OutlinedButton(onClick = { guard { release = true } }, enabled = !busy,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.fillMaxWidth()) { Text("Stop limits and release policies") }
     if (release) AlertDialog(onDismissRequest = { release = false },
         title = { Text("Stop all TimeLens limits?") },
@@ -197,13 +189,6 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit) {
         }) { Text("Stop limits") } },
         dismissButton = { TextButton(onClick = { release = false }) { Text("Cancel") } })
     error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-    TextButton(
-        onClick = {
-            runCatching { context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS)) }
-        }
-    ) {
-        Text("Open Android security settings")
-    }
     if (confirm)
         AlertDialog(
             onDismissRequest = { confirm = false },

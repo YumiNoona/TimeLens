@@ -17,6 +17,12 @@ class CallPolicyTest {
         assertTrue(policy.deny("+919876543211",7200000,true,false))
         assertTrue(policy.deny(null,7200000,true,false))
     }
+    @Test fun postDialDigitsDoNotChangeTheCalledNumber() {
+        assertEquals(mom, networkNumber("+91 (98765) 43210,1234"))
+        assertTrue(policy.deny(networkNumber("+91.98765.43211;99"), 3600000, false, false))
+        assertNull(networkNumber("*123#"))
+        assertNull(networkNumber("112"))
+    }
     @Test fun alwaysAllowEmergency(){
         assertFalse(policy.deny("112",7200000,true,true))
         assertFalse(policy.deny(null,7200000,true,true))

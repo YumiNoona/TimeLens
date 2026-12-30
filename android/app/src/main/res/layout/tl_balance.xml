@@ -1,8 +1,18 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/tile" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:padding="16dp" android:gravity="center_vertical" android:background="@drawable/tl_balance">
-    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PHONE LIMIT" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#CBC2FF" android:textStyle="bold"/>
+    android:id="@+id/tile" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingHorizontal="16dp" android:paddingVertical="10dp" android:gravity="center_vertical" android:background="@drawable/tl_balance">
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content">
+    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PHONE LIMIT" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#C0B2FF" android:textStyle="bold"/>
     <TextView android:id="@+id/amount" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="0:58:00" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
     <Chronometer android:id="@+id/countdown" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:visibility="gone"/>
-    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="102 of 120 min used" android:textSize="13sp" android:textColor="#CBC2FF" android:maxLines="2"/>
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="62 of 120 min used" android:textSize="12sp" android:textColor="#CBC2FF" android:maxLines="2"/>
+    <ProgressBar android:id="@+id/tile_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="7dp" android:layout_marginTop="7dp"
+        android:max="100" android:progress="48" android:progressTint="#C0B2FF"
+        android:progressBackgroundTint="#36FFFFFF"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/tile_art" android:layout_width="0dp" android:layout_weight="0.32"
+        android:layout_height="74dp" android:layout_marginStart="6dp" android:src="@drawable/art_balance"
+        android:importantForAccessibility="no"/>
 </LinearLayout>

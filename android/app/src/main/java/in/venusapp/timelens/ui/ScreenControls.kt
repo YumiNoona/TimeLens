@@ -81,6 +81,7 @@ private val BlockDestinations =
         BlockDestination("Apps", "App rules", Icons.Outlined.Apps),
         BlockDestination("Web", "Website rules", Icons.Outlined.Language),
         BlockDestination("Activity", "Block activity", Icons.Outlined.History),
+        BlockDestination("Settings", "Block settings", Icons.Outlined.Tune),
     )
 
 @Composable
@@ -115,7 +116,7 @@ internal fun BlockSectionSelector(selected: Int, onChange: (Int) -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Icon(item.icon, null, Modifier.size(22.dp))
-                    Text(item.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text(item.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
             }
         }

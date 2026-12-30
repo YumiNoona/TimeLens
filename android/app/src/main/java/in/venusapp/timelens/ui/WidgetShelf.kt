@@ -3,6 +3,12 @@ package `in`.venusapp.timelens.ui
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.view.LayoutInflater
+import android.view.View
+import android.widget.Chronometer
+import android.widget.ImageView
+import android.os.SystemClock
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.core.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -25,22 +31,68 @@ import `in`.venusapp.timelens.platform.*
         }
         AnimatedVisibility(open) {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                Text("Previews use sample data.")
+                Text("Live previews · Sample data", style = MaterialTheme.typography.labelMedium)
                 listOf(
                     Triple("Screen time",R.layout.tl_usage,UsageTile::class.java),
                     Triple("Time left",R.layout.tl_balance,BalanceTile::class.java),
                     Triple("Take a break",R.layout.tl_break,BreakTile::class.java),
                     Triple("Daily quote",R.layout.tl_quote,QuoteTile::class.java)
                 ).forEach { (name,layout,type) ->
-                    AndroidView(factory={ LayoutInflater.from(it).inflate(layout,null,false) },
-                        modifier=Modifier.fillMaxWidth().height(154.dp))
-                    OutlinedButton({
-                        fallback=!runCatching {manager.isRequestPinAppWidgetSupported &&
-                            manager.requestPinAppWidget(ComponentName(context,type),null,null)}.getOrDefault(false)
-                    }){Text("Add "+name.lowercase())}
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        FilledTonalButton({
+                            fallback=!runCatching { manager.isRequestPinAppWidgetSupported &&
+                                manager.requestPinAppWidget(ComponentName(context,type),null,null) }.getOrDefault(false)
+                        }) { Text("+ Add") }
+                    }
+                    TilePreview(layout)
                 }
                 if(fallback)Text("Press and hold an empty area of your home screen, then choose Widgets → TimeLens.")
             }
         }
     }
+}
+
+@Composable
+private fun TilePreview(layout: Int) {
+    val breathing = layout == R.layout.tl_break
+    val motion = rememberInfiniteTransition(label = "Widget preview")
+    val phase by motion.animateFloat(0f, 1f,
+        infiniteRepeatable(tween(if (breathing) 3700 else 2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "Illustration")
+    val end = remember { SystemClock.elapsedRealtime() + 58 * 60000L }
+    AndroidView(
+        factory = { context ->
+            val root = LayoutInflater.from(context).inflate(layout, null, false)
+            if (layout == R.layout.tl_balance) {
+                root.findViewById<View>(R.id.amount).visibility = View.GONE
+                root.findViewById<Chronometer>(R.id.countdown).apply {
+                    visibility = View.VISIBLE
+                    isCountDown = true
+                    base = end
+                    setOnChronometerTickListener {
+                        val left = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                        root.findViewById<android.widget.ProgressBar>(R.id.tile_progress).progress = (left / 72000L).toInt()
+                        root.findViewById<android.widget.TextView>(R.id.summary).text = "${120 - (left + 59999) / 60000} of 120 min used"
+                        if (left == 0L) it.stop()
+                    }
+                    start()
+                }
+            }
+            root
+        },
+        modifier = Modifier.fillMaxWidth().height(138.dp),
+        update = { root ->
+            val art = root.findViewById<ImageView>(R.id.tile_art)
+            val scale = if (breathing) 0.72f + phase * 0.28f else 0.94f + phase * 0.06f
+            art.scaleX = scale
+            art.scaleY = scale
+            art.rotation = when (layout) {
+                R.layout.tl_break -> phase * 45f
+                R.layout.tl_balance -> phase * 12f
+                else -> 0f
+            }
+            art.alpha = 0.8f + phase * 0.2f
+        }
+    )
 }

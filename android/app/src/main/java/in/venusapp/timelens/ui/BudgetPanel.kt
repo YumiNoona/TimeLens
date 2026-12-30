@@ -82,16 +82,6 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
                     else -> usage((b.minutes * 60000L - used).coerceAtLeast(0)) + " left until " + clockMinute(b.end)
                 }, style = MaterialTheme.typography.bodySmall)
             }
-            if (budgets.any { it.phone }) {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val store = context.getSharedPreferences("timelens", 0)
-                var edge by remember { mutableStateOf(store.getBoolean("edge", true)) }
-                SettingSwitch("Time remaining", "Show a side tab", edge) { value ->
-                    edge = value
-                    store.edit().putBoolean("edge", value).apply()
-                    `in`.venusapp.timelens.platform.AppBlockService.changed(context)
-                }
-            }
             FilledTonalButton(onClick = { guard { editing = SharedBudget() } }, Modifier.fillMaxWidth()) {
                 Text("Add shared limit")
             }
@@ -121,18 +111,11 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
         access = notifications.isNotificationListenerAccessGranted(listener)
         onPauseOrDispose {}
     }
-    var permitted by remember {mutableStateOf(notifications.areNotificationsEnabled())}
-    val request=androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()){permitted=it}
-    fun ask(){
-        if(!notifications.areNotificationsEnabled() && android.os.Build.VERSION.SDK_INT>=33)
-            request.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-    }
+    val permitted = notifications.areNotificationsEnabled()
     var extra by remember {mutableStateOf("")}
     fun select(value:Int){
         val adding=value !in b.alertMinutes
         b=b.copy(alertMinutes=if(adding)b.alertMinutes+value else b.alertMinutes-value)
-        if(adding)ask()
     }
     var minutes by remember { mutableStateOf(b.minutes.toString()) }
     var start by remember { mutableStateOf(clockMinute(b.start)) }
@@ -185,9 +168,7 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
                             if (b.countPlayback && !access) {
                                 Text("Allow notification access to time and pause media. TimeLens ignores messages.",
                                     style = MaterialTheme.typography.bodySmall)
-                                OutlinedButton({
-                                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                }) { Text("Allow playback access") }
+                                Text("After saving, go to Settings → Permissions → Playback access.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         if (!b.phone) SettingSwitch("Continue after phone limit","Use this group’s remaining minutes", b.continueAfterPhone) {
@@ -242,10 +223,7 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
                             }
                             if(b.alertMinutes.any { it in 1 until cap }){
                                 SettingSwitch("Vibrate","With each notification",b.vibrate){b=b.copy(vibrate=it)}
-                                if(!permitted)TextButton({
-                                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE,context.packageName))
-                                }){Text("Enable notifications in Settings")}
+                                if(!permitted) Text("After saving, turn on notifications in Settings → Permissions.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

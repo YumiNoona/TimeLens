@@ -1,7 +1,13 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/tile" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:padding="16dp" android:gravity="center_vertical" android:background="@drawable/tl_break">
-    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="RESET" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#FFD29E" android:textStyle="bold"/>
+    android:id="@+id/tile" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:paddingHorizontal="16dp" android:paddingVertical="10dp" android:gravity="center_vertical" android:background="@drawable/tl_break">
+    <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1"
+        android:layout_height="wrap_content">
+    <TextView android:id="@+id/kicker" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="TAKE A BREAK" android:letterSpacing="0.12" android:textSize="11sp" android:textColor="#FFB77B" android:textStyle="bold"/>
     <TextView android:id="@+id/amount" android:layout_marginVertical="5dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Look away" android:textColor="#FFFFFF" android:textSize="24sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"/>
-    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Rest your eyes for 20 seconds." android:textSize="13sp" android:textColor="#FFD29E" android:maxLines="2"/>
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Rest your eyes for 20 seconds." android:textSize="12sp" android:textColor="#FFD29E" android:maxLines="2"/>
+    </LinearLayout>
+    <ImageView android:id="@+id/tile_art" android:layout_width="0dp" android:layout_weight="0.32"
+        android:layout_height="74dp" android:layout_marginStart="6dp" android:src="@drawable/art_break"
+        android:importantForAccessibility="no"/>
 </LinearLayout>

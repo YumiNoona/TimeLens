@@ -31,7 +31,7 @@ import `in`.venusapp.timelens.platform.AppBlockService
 import `in`.venusapp.timelens.platform.AppSafety
 
 @Composable
-internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
+internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Modifier = Modifier) {
     val state by model.state.collectAsStateWithLifecycle()
     val prefs = model.preferences
     val context = LocalContext.current
@@ -57,7 +57,10 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item(key = "block-header") {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            BlockSectionSelector(section) { section = it }
+        }
+        if (section == 3) item(key = "settings") {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp)) {
                         SettingSwitch(
@@ -79,36 +82,34 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                             }
                     }
                 }
-                BlockSectionSelector(section) { section = it }
+                SettingsGroup("Websites") {
+                    SettingSwitch("Website tracking", "Save domains from visible browser address bars", prefs.websiteTracking) { enabled ->
+                        if (enabled) websites = true
+                        else guard { model.edit { it.preferences.websiteTracking = false } }
+                    }
+                    Text(`in`.venusapp.timelens.domain.BrowserCatalog.description,
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                SettingsGroup("Display") {
+                    val store = context.getSharedPreferences("timelens", 0)
+                    var edge by remember { mutableStateOf(store.getBoolean("edge", true)) }
+                    SettingSwitch("Time remaining", "Side tab during a phone limit", edge) { value ->
+                        edge = value
+                        store.edit().putBoolean("edge", value).apply()
+                        AppBlockService.changed(context)
+                    }
+                    OutlinedButton({ banner = true }, Modifier.fillMaxWidth()) { Text("Customize blocking banner") }
+                }
+                TextButton(permissions) { Text("Review Android permissions") }
             }
         }
         if (section == 0) item(key = "shared-budgets") {
             BudgetPanel(model, state, safe, ::guard)
         }
-        if (section == 0) item(key = "calls") { CallPanel(::guard) }
+        if (section == 0) item(key = "calls") { CallPanel(::guard, permissions) }
         if (section < 2) {
-            if (section == 1)
-                item(key = "website-controls") {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        SettingSwitch(
-                            "Website tracking",
-                            "Optional · read visible browser address bars and save domains on this phone",
-                            prefs.websiteTracking,
-                        ) { enabled ->
-                            if (enabled) websites = true
-                            else guard { model.edit { it.preferences.websiteTracking = false } }
-                        }
-                        InfoCard(
-                            "Supported browser integration",
-                            `in`.venusapp.timelens.domain.BrowserCatalog.description +
-                                " · Requires a visible address bar.",
-                        )
-                        if (prefs.websiteTracking && !AppBlockService.connected)
-                            TextButton(onClick = ::openAccess) {
-                                Text("Enable the Accessibility service")
-                            }
-                    }
-                }
+            if (section == 1 && !prefs.websiteTracking)
+                item { TextButton({ section = 3 }) { Text("Turn on website tracking in Block settings") } }
             item(key = "rule-actions") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -128,9 +129,6 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                             Icons.Outlined.Add,
                             if (section == 0) "Add app rule" else "Add website rule",
                         )
-                    }
-                    IconButton(onClick = { banner = true }) {
-                        Icon(Icons.Outlined.Wallpaper, "Customize blocking banner")
                     }
                     if (section == 0)
                         IconButton(onClick = { guard { bulk = true } }) {
@@ -217,7 +215,7 @@ internal fun BlockScreen(model: AppModel, modifier: Modifier = Modifier) {
                     }
                 }
             }
-        } else {
+        } else if (section == 2) {
             item(key = "block-counts") {
                 Row(
                     Modifier.height(IntrinsicSize.Min),

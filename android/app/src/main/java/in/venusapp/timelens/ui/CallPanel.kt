@@ -4,8 +4,6 @@ import android.app.role.RoleManager
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import `in`.venusapp.timelens.data.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,11 +24,11 @@ import `in`.venusapp.timelens.platform.PhoneActivity
 import `in`.venusapp.timelens.platform.clockTime
 import kotlinx.coroutines.delay
 
-@Composable internal fun CallPanel(guard:(()->Unit)->Unit){
+@Composable internal fun CallPanel(guard:(()->Unit)->Unit, permissions:()->Unit){
     val c=LocalContext.current
     val cfg=remember { CallSettings(c) }
     val role=c.getSystemService(RoleManager::class.java)
-    if(!role.isRoleAvailable(RoleManager.ROLE_DIALER) && !role.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING))return
+    if(!role.isRoleAvailable(RoleManager.ROLE_DIALER) && !role.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) && !role.isRoleAvailable(RoleManager.ROLE_CALL_REDIRECTION))return
     var enabled by remember { mutableStateOf(cfg.enabled) }
     var editing by remember { mutableStateOf(false) }
     var held by remember { mutableStateOf(role.isRoleHeld(RoleManager.ROLE_DIALER)) }
@@ -40,7 +38,6 @@ import kotlinx.coroutines.delay
     var incoming by remember { mutableStateOf(false) }
     var outgoing by remember { mutableStateOf(false) }
     var contacts by remember { mutableStateOf(false) }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){}
     LaunchedEffect(enabled,editing){
         while(true){
             held=role.isRoleHeld(RoleManager.ROLE_DIALER)
@@ -63,7 +60,7 @@ import kotlinx.coroutines.delay
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
             Text("Call limit",style=MaterialTheme.typography.titleMedium)
             if(enabled && ready){
-                Text(clockTime(cfg.policy.minutes*60000L-used)+" left · ${cfg.policy.minutes} min daily")
+                Text(clockTime((cfg.policy.minutes*60000L-used).coerceAtLeast(0L))+" left · ${cfg.policy.minutes} min daily")
                 LinearProgressIndicator(progress={ (used/(cfg.policy.minutes*60000f)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
             }else Text(if(enabled)"Call log needed for daily minutes" else "Off · Incoming and outgoing calls",style=MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -72,28 +69,19 @@ import kotlinx.coroutines.delay
             }
             if(enabled && !held){
                 Text("$dialer · New calls only",style=MaterialTheme.typography.bodySmall)
-                if (role.isRoleAvailable(RoleManager.ROLE_DIALER)) {
-                    Text("To end calls at the limit, make TimeLens your default Phone app.", style=MaterialTheme.typography.bodySmall)
-                    OutlinedButton({ c.startActivity(role.createRequestRoleIntent(RoleManager.ROLE_DIALER)) }) {
-                        Text("Choose default Phone app")
-                    }
+                fun filterState(id:String, granted:Boolean) = when {
+                    !role.isRoleAvailable(id) -> "Unavailable"
+                    !granted -> "Off"
+                    !ready -> "No call log"
+                    else -> "On"
                 }
-                if(!ready)TextButton({permission.launch(Manifest.permission.READ_CALL_LOG)}){Text("Allow call log")}
-                for((id,label,active) in listOf(Triple(RoleManager.ROLE_CALL_SCREENING,"Incoming",incoming),
-                    Triple(RoleManager.ROLE_CALL_REDIRECTION,"Outgoing",outgoing))){
-                    when {
-                        active -> Text("$label · On",style=MaterialTheme.typography.labelLarge)
-                        role.isRoleAvailable(id) -> OutlinedButton({c.startActivity(role.createRequestRoleIntent(id))},
-                            Modifier.fillMaxWidth()){Text("Enable "+label.lowercase()+" limits")}
-                        else -> Text("$label · Unavailable on this device")
-                    }
-                }
-                if(incoming && !contacts) TextButton({permission.launch(Manifest.permission.READ_CONTACTS)}){
-                    Text("Include incoming calls from contacts")
-                }
+                Text("Incoming · ${filterState(RoleManager.ROLE_CALL_SCREENING,incoming)}")
+                Text("Outgoing · ${filterState(RoleManager.ROLE_CALL_REDIRECTION,outgoing)}")
+                if(incoming && !contacts) Text("Contacts access is needed for known numbers.")
+                Text("Only the default Phone app can end active calls at the limit.",style=MaterialTheme.typography.bodySmall)
                 if(!ready)Text("If Android denies call history, only the linked phone limit applies.",style=MaterialTheme.typography.bodySmall)
             }
-            if(held)TextButton({c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))}){Text("Change default Phone app")}
+            TextButton(permissions){Text("Call permissions")}
         }
     }
     if(!editing)return
@@ -133,7 +121,7 @@ import kotlinx.coroutines.delay
     dismissButton={TextButton({editing=false}){Text("Cancel")}})
 }
 
-@Composable internal fun CallReportSettings(){
+@Composable internal fun CallReportSettings(permissions:()->Unit){
     val c=LocalContext.current
     val cfg=remember {CallSettings(c)}
     var reports by remember {mutableStateOf(cfg.store.getBoolean("reports",false))}
@@ -142,14 +130,10 @@ import kotlinx.coroutines.delay
         reports=value
         cfg.store.edit().putBoolean("reports",value).apply()
     }
-    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){
-        granted=it
-        if(it)save(true)
-    }
     SettingsGroup("Call analytics"){
         SettingSwitch("Include calls","Time, result, seconds and last four digits",reports){value->
             if(!value)save(false) else if(c.canReadCalls()){granted=true;save(true)}
-            else permission.launch(Manifest.permission.READ_CALL_LOG)
+            else permissions()
         }
         Text("Included in local and connected cloud reports.",style=MaterialTheme.typography.bodySmall)
         if(!granted)Text("Requires Android call log access.",style=MaterialTheme.typography.bodySmall)

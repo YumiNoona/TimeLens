@@ -28,7 +28,6 @@ internal fun SettingsScreen(
     model: AppModel,
     page: SettingsPage?,
     openPage: (SettingsPage) -> Unit,
-    onAccess: () -> Unit,
     onExport: (Boolean, Int) -> Unit,
     onImport: () -> Unit,
     exportEnabled: Boolean,
@@ -51,14 +50,14 @@ internal fun SettingsScreen(
 
     Column(verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 18.dp)) {
         when (page) {
-            null -> { WidgetShelf(); SettingsMenu(openPage) }
+            null -> SettingsMenu(openPage)
             SettingsPage.Lock -> AppLockSettings()
             SettingsPage.Reports -> {
-                CallReportSettings()
-                DailyReportSettings(state.day?.hasAccess == true, onAccess)
+                CallReportSettings { openPage(SettingsPage.Access) }
+                DailyReportSettings(state.day?.hasAccess == true) { openPage(SettingsPage.Access) }
             }
-            SettingsPage.Family -> FamilySettings(model, openPage)
-            SettingsPage.Access -> PermissionSettings(model, ::guard, openPage)
+            SettingsPage.Telegram, SettingsPage.Judge, SettingsPage.Family -> FamilySettings(model, page, openPage)
+            SettingsPage.Access -> PermissionSettings(model, openPage)
             SettingsPage.Online -> {
                 DriveSettings(model)
                 OnlineBackupSettings()
@@ -146,21 +145,6 @@ internal fun SettingsScreen(
             }
             SettingsPage.Privacy -> {
                 SettingsGroup("Privacy & exclusions") {
-                    Text(
-                        if (prefs.websiteTracking) "Website tracking is on" else "Website tracking is off",
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        "Manage website tracking in Block → Web.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    if (prefs.websiteTracking)
-                        OutlinedButton(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            onClick = { guard { model.edit { it.preferences.websiteTracking = false } } }
-                        ) {
-                            Text("Turn website tracking off")
-                        }
                     OutlinedButton(
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -217,9 +201,7 @@ internal fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
-                SettingsGroup("Protection & removal") {
-                    ProtectionPanel(model, ::guard)
-                }
+                ProtectionPanel(model, ::guard) { openPage(SettingsPage.Access) }
             }
             SettingsPage.Storage -> {
                 HistoryBackupPanel(model)
@@ -424,6 +406,7 @@ internal fun PermissionRow(
     title: String,
     enabled: Boolean,
     description: String,
+    action: String = if (enabled) "Manage" else "Enable",
     onOpen: () -> Unit,
 ) {
     Row(
@@ -445,7 +428,7 @@ internal fun PermissionRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(if (enabled) "Manage" else "Enable") }
+        FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(action) }
     }
 }
 

@@ -294,7 +294,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                     topBar = {
                         TopAppBar(
                             title = {
-                                val title = if (page == 4) settingsPage?.title else null
+                                val title = if (page == 4 && settingsPage != null) settingsPage?.title else null
                                 Text(title ?: Pages[page].title, style = MaterialTheme.typography.titleLarge)
                             },
                             navigationIcon = {
@@ -408,6 +408,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                                     )
                                 } else if (page == 3) {
                                     BlockScreen(
+                                        { navigate(4); settingsPage = SettingsPage.Access },
                                         model,
                                         Modifier.width(contentWidth)
                                             .fillMaxHeight()
@@ -450,11 +451,6 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                                                     model,
                                                     page = settingsPage,
                                                     openPage = { settingsPage = it },
-                                                    onAccess = {
-                                                        openSetting(
-                                                            Settings.ACTION_USAGE_ACCESS_SETTINGS
-                                                        )
-                                                    },
                                                     onExport = ::saveExport,
                                                     onImport = {
                                                         importer.launch(

@@ -5,6 +5,7 @@ import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import java.time.LocalDate
 import java.util.Locale
+import `in`.venusapp.timelens.domain.networkNumber
 import `in`.venusapp.timelens.domain.CallPolicy
 
 internal class CallSettings(private val c:Context) {
@@ -16,8 +17,7 @@ internal class CallSettings(private val c:Context) {
             .putStringSet("numbers",p.exceptions.toSet()).putBoolean("follow",p.followPhone).apply()
     }
     fun normalize(raw:String):String? {
-        val value=raw.trim().replace(Regex("[ ()-]"),"")
-        if(!Regex("[+]?\\d{5,15}").matches(value))return null
+        val value=networkNumber(raw) ?: return null
         val region=runCatching { c.getSystemService(TelephonyManager::class.java).simCountryIso }.getOrNull()
             .orEmpty().ifBlank { Locale.getDefault().country }.uppercase(Locale.US)
         return PhoneNumberUtils.formatNumberToE164(value,region) ?: value

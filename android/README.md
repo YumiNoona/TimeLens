@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.2.0 uses build code 80724 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.2.1 uses build code 80725 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 

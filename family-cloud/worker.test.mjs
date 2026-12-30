@@ -18,13 +18,13 @@ test('signed private Telegram webhook to device and back, including retries',asy
     assert.ok(url.startsWith('https://api.telegram.org/botfixture/'))
     if(fail)return Response.json({ok:false},{status:503})
     sent.push(JSON.parse(options.body))
-    return Response.json({ok:true})
+    return Response.json({ok:true,result:{message_id:sent.length}})
   })
   const env={TOKEN:'fixture',HOOK:'test-hook',FAMILY:{idFromName:n=>n,get:()=>({
     fetch:(url,init)=>directory.fetch(new Request(url,init))
   })}}
-  const sql={exec(q,...args){if(!args.length)return db.exec(q);return db.prepare(q).all(...args)}}
-  const directory=new FamilyDirectory({storage:{sql}},env)
+  const sql={exec(q,...args){if(!args.length && !q.startsWith('SELECT'))return db.exec(q);return db.prepare(q).all(...args)}}
+  const directory=new FamilyDirectory({storage:{sql,setAlarm:async when=>{assert.ok(when>0)}}},env)
   async function call(path,body={},status=200,secret=env.HOOK){
     const req=new Request('https://example.org/'+path,{method:'POST',headers:{
       'Content-Type':'application/json','Authorization':'Bearer '+'a'.repeat(64),
@@ -117,7 +117,20 @@ test('signed private Telegram webhook to device and back, including retries',asy
   const rule=await click(limits,'Adjust Music')
   for(const [label,verb] of [['+15','bonus'],['+30','bonus'],['Pause limit','pause'],['Resume limit','resume']])
     await request(rule,label,verb,'fixture')
-  assert.equal(callbacks.size,19)
+  db.exec('UPDATE rates SET expiry=0') // next minute of use
+  const empty=await request(panel,'Time limits','limits','No rules saved. Add a phone or app group limit in TimeLens.')
+  const picker=await click(empty,'Set daily phone limit')
+  await request(picker,'2 hours','phone','Whole phone · 120 min daily')
+  assert.equal(callbacks.size,21)
+  await click(panel,'Status')
+  const id=sent.length
+  db.exec('UPDATE requests SET deadline=0')
+  await directory.alarm()
+  assert.equal(sent.at(-1).message_id,id)
+  assert.match(sent.at(-1).text,/No confirmation/)
+  const size=sent.length
+  await directory.alarm()
+  assert.equal(sent.length,size)
   await call('unlink')
   assert.equal((await call('poll')).removed,true)
   db.close()

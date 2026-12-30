@@ -30,7 +30,7 @@ const reply=(text,keyboard)=>({text,keyboard})
 const actions={
   today:'Checking today’s screen time',apps:'Getting app usage',history:'Looking up the saved day',
   where:'Checking location',map:'Getting a map link',status:'Checking the connection',
-  limits:'Reading time limits',lock:'Starting an app break',unlock:'Ending the app break',
+  phone:'Creating a daily phone limit',limits:'Reading time limits',lock:'Starting an app break',unlock:'Ending the app break',
   bonus:'Setting extra time for today',limit:'Changing the daily limit',pause:'Pausing today’s limit',
   resume:'Restoring the regular schedule'
 }
@@ -45,6 +45,12 @@ function deviceAnswer(row,p,text){
     }
     text='⏱ Time limits\n\n'+lines.slice(1).map(allowance).join('\n\n')
   }
+  if(p.verb==='limits' && (text.startsWith('No rules saved') || text.startsWith('No phone limit') || lines[0]==='Rules')){
+    rows.push([button('Set daily phone limit','/newphone '+n)])
+    if(text.startsWith('No rules saved'))text='No limits yet. Choose a daily allowance for the whole phone below.'
+  }
+  if(p.verb==='phone' && text==='Unknown request')text='Update TimeLens on this device to create a phone limit from Telegram.'
+  if(p.verb==='phone')rows.push([button('Check limits','/limits '+n)])
   if(p.verb==='map'){
     const url=text.match(/https:\/\/maps\.google\.com\/\?q=-?[\d.]+,-?[\d.]+$/)?.[0]
     if(url)rows.push([{text:'📍 Open Google Maps',url}])
@@ -71,11 +77,14 @@ export class Directory {
         UNIQUE(owner,slot));
       CREATE TABLE IF NOT EXISTS owners(owner TEXT PRIMARY KEY, next INTEGER);
       CREATE TABLE IF NOT EXISTS seen(id INTEGER PRIMARY KEY, expiry INTEGER);
+      CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,token TEXT NOT NULL,deadline INTEGER NOT NULL,message INTEGER,attempts INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS due_requests ON requests(deadline);
       CREATE TABLE IF NOT EXISTS rates(k TEXT PRIMARY KEY, hits INTEGER, expiry INTEGER);
     `)
   }
   one(q,...args){return [...this.sql.exec(q,...args)][0]}
   clean(now){
+    this.sql.exec('DELETE FROM requests WHERE NOT EXISTS (SELECT 1 FROM devices WHERE devices.token=requests.token)')
     this.sql.exec('DELETE FROM devices WHERE owner IS NULL AND expires<=?',now)
     this.sql.exec('DELETE FROM rates WHERE expiry<=?',now)
     this.sql.exec('DELETE FROM seen WHERE expiry<=?',now)
@@ -121,11 +130,12 @@ export class Directory {
     if(path==='poll')return {connected:true,command:pending}
     if(path==='answer'){
       if(!pending || pending.id!==b.id || typeof b.text!=='string')return {expired:true}
-      return {notify:row.owner,answer:deviceAnswer(row,pending,b.text.slice(0,3500)),receipt:pending.id}
+      return {messageId:this.one('SELECT message FROM requests WHERE id=?',pending.id)?.message,notify:row.owner,answer:deviceAnswer(row,pending,b.text.slice(0,3500)),receipt:pending.id}
     }
     return {error:'Invalid request'}
   }
   delivered(token,id,now,listed){
+    this.sql.exec('DELETE FROM requests WHERE id=? AND token=?',id,token)
     const row=this.one('SELECT pending FROM devices WHERE token=?',token)
     if(!row?.pending)return
     const p=JSON.parse(row.pending)
@@ -146,7 +156,7 @@ export class Directory {
 /history 1 YYYY-MM-DD
 /map 1  •  /where 1
 
-Use /limits 1 first. For rule 2:
+Create a daily phone limit with /phone 1 120.\nFor existing rules use /limits 1 first. For rule 2:
 /bonus 1 2 15 sets 15 extra minutes today
 /limit 1 2 120 sets 120 minutes daily
 /pause 1 2 pauses the limit until midnight
@@ -173,6 +183,8 @@ Use the numbers from /kids and /limits.`,home)
     const row=this.one('SELECT * FROM devices WHERE owner=? AND slot=?',owner,n)
     if(!row)return reply('Device unavailable. Choose a connected phone.',home)
     if(verb==='/device')return reply('📱 '+row.label+'  ·  #'+n+'\n\nWhat would you like to check?',menu(n))
+    if(verb==='/newphone')return reply(row.label+' · Daily phone limit\n\nChoose a daily allowance. A new rule counts today’s usage immediately. Existing phone rules are kept. For custom minutes send /phone '+n+' 90.',keyboard(
+      [button('1 hour','/phone '+n+' 60'),button('2 hours','/phone '+n+' 120'),button('3 hours','/phone '+n+' 180')],back(n)))
     if(verb==='/dates')return reply('📅 '+row.label+' · Daily activity\n\nSend /history '+n+' YYYY-MM-DD with the date on the phone. For example, /history '+n+' '+new Date(now-86400000).toISOString().slice(0,10),keyboard([button('Today','/today '+n)],back(n)))
     if(verb==='/breaks')return reply('⏸ '+row.label+' · App breaks\n\nTap a duration to pause eligible apps immediately. Calls and safety controls stay available.',keyboard(
       [button('Pause 15 min','/lock '+n+' 15'),button('Pause 30 min','/lock '+n+' 30')],
@@ -193,7 +205,10 @@ Use the numbers from /kids and /limits.`,home)
     if(requested==='/visits')command.view='visits'
     const num=(s,lo,hi)=>/^\d{1,4}$/.test(s||'') && Number(s)>=lo && Number(s)<=hi
     if(!verb.startsWith('/'))return reply(help)
-    if(['/limit','/bonus','/pause','/resume'].includes(verb)){
+    if(verb==='/phone'){
+      if(args.length!==2||!num(args[1],1,1440))return reply('Send /phone '+n+' followed by 1 to 1440 minutes.')
+      command.value=Number(args[1])
+    }else if(['/limit','/bonus','/pause','/resume'].includes(verb)){
       if(!row.lastRules || now-row.lastRules>300000)return reply('Refresh /limits '+n+' first. Rule numbers are valid for five minutes.',menu(n))
       if(!num(args[1],1,24))return reply(help)
       command.rule=Number(args[1])
@@ -211,6 +226,7 @@ Use the numbers from /kids and /limits.`,home)
     }else if(!['/today','/apps','/where','/map','/limits','/status','/unlock'].includes(verb)||args.length!==1)return reply(help)
     if(row.pending && row.deadline>now)return reply('⏳ '+row.label+' has a pending request. Try again after its reply or in '+Math.ceil((row.deadline-now)/1000)+' seconds.')
     this.sql.exec('UPDATE devices SET pending=?,deadline=? WHERE token=?',JSON.stringify(command),command.until,row.token)
-    return reply('⏳ '+row.label+' · '+actions[command.verb]+'…\n\nTimeLens replies automatically. Nobody needs to tap anything. If there’s no reply within 90 seconds, check the phone’s connection and sharing status.')
+    this.sql.exec('INSERT INTO requests(id,token,deadline) VALUES(?,?,?)',command.id,row.token,command.until)
+    return {...reply(row.label+' · '+actions[command.verb]+'…\nThis message updates automatically within 90 seconds.'),requestId:command.id,deadline:command.until}
   }
 }

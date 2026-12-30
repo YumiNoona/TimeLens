@@ -27,8 +27,9 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     var paired by remember { mutableStateOf(store.contains("secret")) }
     var active by remember { mutableStateOf(FamilyService.active) }
     var allowLock by remember {mutableStateOf(store.getBoolean("allowLock",false))}
-    var locate by remember { mutableStateOf(false) }
-    var resume by remember { mutableStateOf(false) }
+    var locate by remember { mutableStateOf(FamilyService.sharingLocation) }
+    var resume by remember { mutableStateOf(store.getBoolean("resume",false)) }
+    var enableLocation by remember {mutableStateOf(false)}
     var background by remember {mutableStateOf(FamilyService.background(c))}
     val backgroundPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         background=it
@@ -81,7 +82,7 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     val ready=paired || telegram && !addJudge
     SettingsGroup("Family sharing") {
         Text(when {active -> status.ifBlank { "Connecting…" }; ready -> "Paired · Sharing off";else -> "Not paired"})
-        Text("A paired parent can see up to 500 days of usage totals, top apps and visits, plus current limits. They can adjust existing allowances directly.")
+        Text("A paired parent can see up to 500 days of usage totals, top apps and visits, plus current limits. Telegram can also create a daily phone limit with Change time limits access.")
         SettingSwitch("Allow family breaks","Pause apps for up to 2 hours. Calls and safety apps stay available.",allowLock) {
             allowLock=it
             val edit=store.edit().putBoolean("allowLock",it)
@@ -89,27 +90,40 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
             edit.apply()
             AppBlockService.changed(c)
         }
-        if(active) {
+        if(telegram && !paired)OutlinedButton({
+            addJudge=!addJudge
+            locate=FamilyService.sharingLocation
+            resume=store.getBoolean("resume",false)
+            enableLocation=false
+            proposal=null
+            code=""
+        },Modifier.fillMaxWidth()){Text(if(addJudge)"Cancel pairing" else "Pair TimeJudge")}
+        if(active && !addJudge && !enableLocation) {
             Text(when {
                 !FamilyService.sharingLocation -> "Location off"
                 store.getBoolean("resume",false) -> "Location on until stopped · Resumes after reboot"
                 else -> "Location on until stopped · Restart manually after reboot"
             })
             if(FamilyService.sharingLocation)Text("Your parent can see 500 days of locations and receive place alerts.")
+            if(!FamilyService.sharingLocation)OutlinedButton({
+                enableLocation=true
+                if(c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED)locate=true
+                else permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
+            },Modifier.fillMaxWidth()){Text("Enable live location")}
             Button({stop(false)}, Modifier.fillMaxWidth()) { Text("Stop sharing") }
         } else {
-            if(telegram && !paired)TextButton({addJudge=!addJudge}){Text(if(addJudge)"Use Telegram only" else "Also pair TimeJudge")}
+            if(enableLocation)TextButton({enableLocation=false;locate=false}){Text("Cancel")}
             if(!ready) {
                 Text("Enter the 5-character code from TimeJudge.")
                 OutlinedTextField(code,{code=it.uppercase().filter { ch -> ch in Wire.alphabet }.take(5)},label={Text("Pairing code")},
                     enabled=!checking,singleLine=true,modifier=Modifier.fillMaxWidth())
             }
-            SettingSwitch("Share live location", "Until stopped · 500-day history and place alerts",locate){
+            if(!active || enableLocation)SettingSwitch("Share live location", "Until stopped · 500-day history and place alerts",locate){
                 if(it && c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
                     permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
                 else locate=it
             }
-            if (locate) {
+            if (locate && (!active || enableLocation)) {
                 SettingSwitch("Resume after reboot","Restart after the first unlock",resume) { resume=it }
                 if(resume && !background) {
                     Text("For automatic restart, open Permissions → Location and choose Allow all the time. You can leave restart off.")
@@ -133,8 +147,8 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
                     catch(_:Exception){notice="Code unavailable. Keep TimeJudge open and try a fresh code."}
                     finally {checking=false}
                 }
-            },enabled=!checking && (ready || code.length==5) && (!locate || !resume || background),modifier=Modifier.fillMaxWidth()){
-                Text(if(ready)"Start sharing" else if(checking)"Connecting…" else "Check code")
+            },enabled=!checking && (!enableLocation || locate) && (ready || code.length==5) && (!locate || !resume || background),modifier=Modifier.fillMaxWidth()){
+                Text(if(enableLocation)"Enable live location" else if(ready)"Start sharing" else if(checking)"Connecting…" else "Check code")
             }
         }
 
@@ -171,8 +185,10 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
                 store.edit().putString("status","Connecting…").apply()
                 c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate).putExtra("resume",locate && resume))
                 code=""
+                addJudge=false
+                enableLocation=false
                 notice=""
             }.onFailure { notice="Could not start sharing. Check the code and permissions." }
-        },enabled=ready || (proposal?.until ?: 0)>now){Text(if(ready)"Start sharing" else "Numbers match · Share")} },
+        },enabled=ready || (proposal?.until ?: 0)>now){Text(if(enableLocation)"Enable live location" else if(ready)"Start sharing" else "Numbers match · Share")} },
         dismissButton={TextButton({confirm=false;proposal=null}){Text("Cancel")}})
 }

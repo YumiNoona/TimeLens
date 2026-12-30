@@ -1,6 +1,6 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/shortcut" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/activity_panel" android:orientation="horizontal" android:padding="12dp" android:gravity="center_vertical">
-    <ImageView android:layout_width="48dp" android:layout_height="48dp" android:src="@drawable/ic_launcher_foreground" android:contentDescription="@null"/>
-    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Screen time   ↗" android:textSize="18sp" android:textColor="#181923" android:textStyle="bold"/>
+    android:background="@drawable/activity_panel" android:orientation="horizontal" android:padding="18dp" android:gravity="center_vertical">
+    <ImageView android:layout_width="26dp" android:layout_height="26dp" android:layout_marginEnd="14dp" android:src="@drawable/activity_symbol" android:contentDescription="@null"/>
+    <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Screen time" android:textSize="18sp" android:textColor="#181923" android:textStyle="bold"/>
 </LinearLayout>

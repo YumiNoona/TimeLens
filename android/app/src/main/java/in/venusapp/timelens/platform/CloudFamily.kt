@@ -3,6 +3,9 @@ package `in`.venusapp.timelens.platform
 import android.content.Context
 import android.os.SystemClock
 import android.location.Location
+import android.location.LocationManager
+import `in`.venusapp.timelens.domain.SharedBudget
+import `in`.venusapp.timelens.domain.Strength
 import `in`.venusapp.timelens.data.Preferences
 import `in`.venusapp.timelens.data.UsageRepository
 import family.Relay
@@ -56,7 +59,7 @@ internal class CloudFamily(private val context:Context) {
         synchronized(Relay){store.edit().clear().commit()}
         if(token!=null)CoroutineScope(Dispatchers.IO).launch{runCatching{request(token,"unlink")}}
     }
-    suspend fun listen(location:()->Location?){
+    suspend fun listen(location:suspend ()->Location?){
         while(currentCoroutineContext().isActive){
             val token=store.getString("token",null)
             var wait=if(token==null)3000L else 18000L
@@ -74,11 +77,15 @@ internal class CloudFamily(private val context:Context) {
                     val id=cmd.getString("id")
                     val verb=cmd.getString("verb")
                     if(cmd.getLong("until")<=System.currentTimeMillis())return@let
+                    val point=if(verb in setOf("map","where") && "location" in store.getStringSet("rights",emptySet()).orEmpty() &&
+                        FamilyService.sharingLocation && cmd.getLong("until")-System.currentTimeMillis()>15000)location() else null
+                    currentCoroutineContext().ensureActive()
+                    if(cmd.getLong("until")<=System.currentTimeMillis())return@let
                     val result=synchronized(Relay){
                         if(store.getString("token",null)!=token || !FamilyService.active)return@let
                         if(store.getString("last",null)==id)store.getString("result","").orEmpty()
                         else {
-                            val text=answer(cmd,verb,location())
+                            val text=answer(cmd,verb,point)
                             // Retain a receipt for retries, never persist a location response.
                             if(verb in changes)check(store.edit().putString("last",id).putString("result",text).commit())
                             text
@@ -95,7 +102,7 @@ internal class CloudFamily(private val context:Context) {
             delay(wait)
         }
     }
-    private val changes=setOf("lock","unlock","limit","bonus","pause","resume")
+    private val changes=setOf("lock","unlock","phone","limit","bonus","pause","resume")
     private fun answer(cmd:JSONObject,verb:String,point:Location?):String {
         val now=System.currentTimeMillis()
         val today=LocalDate.now()
@@ -104,15 +111,25 @@ internal class CloudFamily(private val context:Context) {
             "where","map" -> "location"
             "status","limits" -> "limits"
             "lock","unlock" -> "lock"
-            "limit","bonus","pause","resume" -> "control"
+            "phone","limit","bonus","pause","resume" -> "control"
             else -> return "Unknown request"
         }
         if(required !in store.getStringSet("rights",emptySet()).orEmpty())return "Disabled in TimeLens → Family → Telegram."
         if(required=="location"){
-            if(point==null || !FamilyService.sharingLocation || !point.hasAccuracy() || point.accuracy>200 ||
-                SystemClock.elapsedRealtimeNanos()-point.elapsedRealtimeNanos !in 0..90000000000L)return "Location off or no fresh fix."
+            if(!FamilyService.sharingLocation)return "Live location is off. In TimeLens → Settings → Family, choose Enable live location and confirm sharing."
+            if(context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                return "Allow precise location for TimeLens in Android Settings."
+            if(!context.getSystemService(LocationManager::class.java).isLocationEnabled)return "Android Location is off. Turn it on and try again."
+            if(point==null || !point.hasAccuracy())return "Waiting for the first location. Check GPS reception and try Map again."
+            val age=(SystemClock.elapsedRealtimeNanos()-point.elapsedRealtimeNanos)/1000000000L
+            if(age !in 0..86400)return "No location from the past day. Check GPS reception and try again."
+            val label=when {
+                age>90 -> "Last known · "+(age/60)+" min ago"
+                point.accuracy>200 -> "Approximate · "+age+" sec ago"
+                else -> "Recent · "+age+" sec ago"
+            }
             val coord="${point.latitude},${point.longitude}"
-            return "±${point.accuracy.toInt()} m · "+(if(verb=="map")"https://maps.google.com/?q=$coord" else coord)
+            return "$label · ±${point.accuracy.toInt()} m · "+(if(verb=="map")"https://maps.google.com/?q=$coord" else coord)
         }
         if(required=="usage"){
             val day=if(verb=="history")LocalDate.parse(cmd.getString("day")) else today
@@ -131,7 +148,7 @@ internal class CloudFamily(private val context:Context) {
         if(verb=="status")return "Online · Blocking ${if(prefs.blocksEnabled && AppBlockService.connected)"on" else "off"} · Break ${if(family.getLong("familyLock",0)>now)"active" else "off"}\n"+family.getString("result","")
         if(verb=="limits"){
             val rules=prefs.effectiveBudgets.take(24)
-            if(rules.isEmpty())return "No rules saved. Add a phone or app group limit in TimeLens."
+            if(rules.isEmpty())return if("control" in store.getStringSet("rights",emptySet()).orEmpty())"No rules saved." else "No limits yet. Change time limits is off in Telegram access."
             val used=UsageRepository(context,prefs).use { it.budgetUsage(rules,now) }
             store.edit().putString("list",org.json.JSONArray(rules.map {it.id}).toString()).putLong("seen",now).commit()
             return "Rules\n"+rules.mapIndexed{i,b->
@@ -147,6 +164,20 @@ internal class CloudFamily(private val context:Context) {
         val edit=family.edit()
         val value=cmd.optInt("value",0)
         val result=when(verb){
+            "phone"->{
+                if(value !in 1..1440)return "Choose 1 to 1440 minutes."
+                val rules=prefs.budgets
+                if(rules.any { it.phone })return "A phone rule already exists. Open Time limits and choose Adjust to change it."
+                if(rules.size>=24)return "Remove an unused rule in TimeLens first."
+                prefs.budgets=rules+SharedBudget(name="Whole phone",minutes=value,strength=Strength.Normal)
+                val missing=buildList {
+                    if(!prefs.blocksEnabled)add("blocking")
+                    if(!AppBlockService.connected)add("Accessibility")
+                    if(!UsageRepository(context,prefs).use { it.hasAccess() })add("Usage access")
+                }
+                "Whole phone · $value min daily · Normal"+if(missing.isEmpty())" · Active" else
+                    "\nSaved. Enable "+missing.joinToString()+" in TimeLens before enforcement."
+            }
             "lock"->{
                 if(!family.getBoolean("allowLock",false) || !prefs.blocksEnabled || !AppBlockService.connected || value !in 1..120)
                     return "Enable family breaks, blocking and Accessibility first."

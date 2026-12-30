@@ -21,7 +21,7 @@ import kotlinx.coroutines.*
     var error by remember {mutableStateOf("")}
     var busy by remember {mutableStateOf(false)}
     val choices=linkedMapOf("usage" to "Activity and daily history","location" to "Precise location on request",
-        "limits" to "Status and rule list","control" to "Change time limits","lock" to "Family breaks")
+        "limits" to "Status and rule list","control" to "Create phone limits and change rules","lock" to "Family breaks")
     var rights by remember {mutableStateOf(s.getStringSet("rights",setOf("usage","limits")).orEmpty().toSet())}
     val code=s.getString("code",null)
     val left=(s.getLong("expires",0)-now)/1000

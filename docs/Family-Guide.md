@@ -1,5 +1,5 @@
 # TimeLens family handbook
-**Android 4.2.0**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
+**Android 4.2.1**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
 ## Start here
 
@@ -19,10 +19,10 @@
 Install **TimeLens-Android.apk** on each phone or tablet. Set a different nickname on each, for example School phone and Home tablet. Install **TimeJudge.apk** once on the parent phone if you want a shared map, saved routes or place alerts. Telegram works independently. No parent phone needs to act as the bot server.
 
 1. In each TimeLens installation, open **Settings → Permissions**. Grant Usage access for reports, Accessibility for blocking, and notifications for visible sharing and warnings. Enable **Blocking** in Block. Turn on only the optional features your family wants. Explain the visible sharing notification and its Stop action.
-2. Create phone and app rules on each device. TimeJudge and Telegram adjust existing rules. They cannot grant Android permissions remotely.
+2. Create phone and app rules on each device. TimeJudge adjusts existing rules. Telegram can also create a phone rule. They cannot grant Android permissions remotely.
 3. Pair the apps together in person. In TimeJudge, secure the phone with an Android screen lock and tap **Pair a phone** for your first device or **+ Add child** for another. Enter the five-character code in TimeLens → Settings → Family within three minutes. Compare both six-digit numbers, then tap Share only if they match. Use a separate profile for every device.
 4. For Telegram, open **Link Telegram** on the sharing device. Create a code, then privately send `/pair ABC23` to [@TimeLensFamilyBot](https://t.me/TimeLensFamilyBot), replacing ABC23 with that code. Type the six digits returned by the bot into TimeLens. Select access and confirm. Start sharing. Regular users never need BotFather or a token.
-5. To use both, stop sharing before adding a second connection. Use **Also pair TimeJudge** if Telegram was first. Check location and family-break options when restarting. Test each device separately using its nickname and device number. Never forward pairing codes.
+5. To add TimeJudge while Telegram is sharing, open Settings → Family → Pair TimeJudge. Enter the five characters, tap Check code and compare the six digits. Telegram stays linked. To add Telegram to TimeJudge, stop sharing first, link Telegram and restart sharing. Never forward a code.
 
 Google Drive, TimeJudge and Telegram are three separate connections. Sharing a Google login does not pair a phone. Disconnecting one service does not revoke the others.
 
@@ -69,6 +69,10 @@ On the supervised phone, open **Settings → Blocking protection → Stop limits
 
 ## 5. Telegram quick reference
 
+To create a whole-phone rule, select Time limits → Set daily phone limit or send /phone 2 120 for device 2. This creates a Normal rule with 120 minutes every day. Today’s usage counts immediately. Enable Change time limits in Telegram access. If blocking, Accessibility or Usage access is off, enable it on the phone. Edit an existing rule with Adjust. Create app groups in TimeLens.
+
+Telegram location access allows the bot to request a position. In TimeLens → Settings → Family, also enable live location and confirm sharing. Android Location and Precise access must be on. If a fresh fix is unavailable, Map can show a dated last-known point from this sharing session for up to 24 hours. Check its age and accuracy.
+
 Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent identifiers and may skip after unpairing. The examples below use device 2 and rule 1.
 
 | Send | What happens |
@@ -87,7 +91,7 @@ Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent
 | `/unlock 2` | End the family break early |
 | `/unpair 2` | Review removal, then follow the confirmation prompt |
 
-**Sending is different from success.** The first reply means the server queued the request. TimeLens answers automatically. No person needs to approve a regular change. Look for the second reply. One command can be pending per phone. If no result arrives within 90 seconds, check the connection and sharing notification. Check the actual state before resending a change. TimeJudge has a separate five-minute timeout.
+**Sending is different from success.** The first reply means the server queued the request. TimeLens answers automatically. No person needs to approve a regular change. The bot updates the waiting message with a result or timeout. One command can be pending per phone. If no result arrives within 90 seconds, check the connection and sharing notification. Check the actual state before resending a change. TimeJudge has a separate five-minute timeout.
 
 Telegram messages are cloud messages. Cloudflare processes the requests and Telegram receives the replies. Prefer limited permissions. If a parent device is lost, unlink on the sharing phone. Delete chat messages separately.
 

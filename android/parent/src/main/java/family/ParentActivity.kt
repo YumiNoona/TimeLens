@@ -220,20 +220,9 @@ class ParentActivity:ComponentActivity(){
                         if(seconds==0L && pair.getLong("until",0)<=System.currentTimeMillis() && !pair.contains("secret"))
                             pair.edit().remove("private").remove("public").remove("candidate").remove("invite").apply()
                     }
-                    Card(colors=CardDefaults.cardColors(containerColor=Color(0xff292e45))){
-                        Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                            Text(if(candidate==null)"Pair "+store.getString(id,"") else "Check both phones",color=Color.White,style=MaterialTheme.typography.titleLarge)
-                            if(seconds>0 && pair.getString("invite","")?.length==5){
-                                Text(candidate?.let(Wire::matchNumber) ?: pair.getString("invite","").orEmpty(),
-                                    color=Color(0xffc5d2ff),style=MaterialTheme.typography.displayMedium.copy(letterSpacing=4.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
-                                LinearProgressIndicator(progress={seconds/180f},modifier=Modifier.fillMaxWidth(),color=Color(0xffc5d2ff))
-                                Text("Expires in %d:%02d".format(seconds/60,seconds%60),color=Color.White)
-                                Text(if(candidate==null)"Enter this code in TimeLens → Settings → Family. Keep this screen open."
-                                    else "If the numbers match, tap Share on the child’s phone.",color=Color.White)
-                            }else Text("Code expired",color=Color.White)
-                            FilledTonalButton({Relay.begin(pair);errors.remove(id)}){Text("New code")}
-                        }
-                    }
+                    PairingPanel(store.getString(id,"").orEmpty(),
+                        candidate?.let(Wire::matchNumber) ?: pair.getString("invite","").orEmpty(),
+                        seconds,candidate!=null){Relay.begin(pair);errors.remove(id)}
                 }else if(section==2) UsageDates(id,report,now)
                 else if(section==1 && report==null) Text("Waiting for TimeLens. Controls will appear when the phone connects.")
                 else if(section==1 && report!=null){
@@ -246,7 +235,8 @@ class ParentActivity:ComponentActivity(){
                     }
                 }
                 errors[id]?.let {Text(it,color=MaterialTheme.colorScheme.error)}
-                if(section==3 || !paired){
+                if((section==3 && paired) || !paired){
+                if(paired){
                 var expand by remember {mutableStateOf(false)}
                 TextButton({expand=!expand}){ Text(if(expand)"Hide saved reports" else "Drive and saved reports") }
                 if(expand) {
@@ -265,6 +255,7 @@ class ParentActivity:ComponentActivity(){
                             runCatching {startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure { errors[id]="Unable to open Drive" }
                         }else errors[id]="Use a Google Drive folder link"
                     }){Text("Save and open folder")}
+                }
                 }
                 TextButton({deleting=true}){Text("Remove profile")}
                 if(deleting)AlertDialog(onDismissRequest={deleting=false},title={Text("Remove this device?")},

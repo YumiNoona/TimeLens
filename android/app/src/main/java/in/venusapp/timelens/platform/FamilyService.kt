@@ -29,6 +29,25 @@ class FamilyService: Service(), LocationListener {
     private val scope = CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val session=java.util.UUID.randomUUID().toString()
     @Volatile private var fix:Location?=null
+    @Volatile private var persistent=false
+    private suspend fun currentPoint():Location? {
+        if(!sharingLocation || !locations.isLocationEnabled)return null
+        fun recent(p:Location?)=p!=null && p.accuracy<=200 &&
+            SystemClock.elapsedRealtimeNanos()-p.elapsedRealtimeNanos in 0..90000000000L
+        if(!recent(fix)){
+            withContext(Dispatchers.Main){
+                for(provider in listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER,"fused")){
+                    if(!sharingLocation || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)break
+                    runCatching {
+                        if(locations.isProviderEnabled(provider))
+                            locations.requestLocationUpdates(provider,5000L,0f,this@FamilyService)
+                    }
+                }
+            }
+            withTimeoutOrNull(10000){while(sharingLocation && !recent(fix))delay(400)}
+        }
+        return fix.takeIf { sharingLocation }
+    }
     private var receivedThrough=0L
     private var stats = JSONObject()
     private var requestedDay:LocalDate?=null
@@ -55,7 +74,7 @@ class FamilyService: Service(), LocationListener {
     }
     override fun onBind(intent:Intent?) = null
     override fun onLocationChanged(location:Location) {
-        if (sharingLocation && location.hasAccuracy() &&
+        if (sharingLocation && location.hasAccuracy() && location.elapsedRealtimeNanos >= (fix?.elapsedRealtimeNanos ?: 0L) &&
             (fix==null || location.accuracy <= (fix?.accuracy ?: Float.MAX_VALUE) ||
                 location.elapsedRealtimeNanos-(fix?.elapsedRealtimeNanos ?: 0L)>20000000000L)) fix=location
     }
@@ -89,16 +108,16 @@ class FamilyService: Service(), LocationListener {
             stopSelf()
             return START_NOT_STICKY
         }
-        if(active)return if(sharingLocation) START_STICKY else START_NOT_STICKY
+        val alreadyActive=active
         notifications.createNotificationChannel(NotificationChannel(CHANNEL,"Family sharing",NotificationManager.IMPORTANCE_LOW))
         sharingLocation=(restart || intent?.getBooleanExtra("location",false)==true) &&
             checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
-        val persistent=sharingLocation && background(this) && (restart || intent?.getBooleanExtra("resume",false)==true)
+        persistent=sharingLocation && background(this) && (restart || intent?.getBooleanExtra("resume",false)==true)
         try {
             foreground()
             if(sharingLocation && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED) {
-                for(p in listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER)) {
-                    if(p in locations.allProviders) locations.requestLocationUpdates(p,10000L,0f,this)
+                for(p in listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER,"fused")) {
+                    if(p in locations.allProviders) runCatching {locations.requestLocationUpdates(p,10000L,0f,this)}
                 }
             }
         } catch (_: RuntimeException) {
@@ -107,8 +126,9 @@ class FamilyService: Service(), LocationListener {
             return START_NOT_STICKY
         }
         state.edit().putBoolean("resume",persistent).apply()
+        if(alreadyActive)return if(persistent) START_STICKY else START_NOT_STICKY
         active=true
-        scope.launch { cloud.listen { fix } }
+        scope.launch { cloud.listen { currentPoint() } }
         scope.launch {
             var failures=0
             while(isActive && active) {

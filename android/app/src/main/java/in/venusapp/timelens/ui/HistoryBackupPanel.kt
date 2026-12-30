@@ -67,7 +67,7 @@ internal fun HistoryBackupPanel(model: AppModel) {
         OutlinedButton({ file.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Restore history") }
     }
     pending?.let { uri ->
-        AlertDialog({ pending = null }, title = { Text("Restore saved history?") },
+        LensDialog(DialogMark.Restore, { pending = null }, title = { Text("Restore saved history?") },
             text = { Text("Use a trusted TimeLens file. Imported visits replace overlapping app time. Only the last ${model.preferences.retention} days are kept. Rules and permissions stay unchanged.") },
             confirmButton = { TextButton({
                 pending = null

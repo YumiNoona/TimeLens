@@ -295,7 +295,7 @@ internal fun SettingsScreen(
             }
         }
     }
-    if (deleteSites) AlertDialog(
+    if (deleteSites) LensDialog(DialogMark.Delete,
         onDismissRequest = { deleteSites = false },
         title = { Text("Delete website history?") },
         text = { Text("This clears recorded domains on this phone. Previously exported reports stay in your folder.") },
@@ -322,7 +322,7 @@ internal fun SettingsScreen(
         var confirmation by remember { mutableStateOf("") }
         var busy by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
-        AlertDialog(
+        LensDialog(DialogMark.Lock,
             onDismissRequest = { if (!busy) pinSetup = false },
             title = { Text("Set blocking PIN") },
             text = {
@@ -379,7 +379,7 @@ internal fun SettingsScreen(
         )
     }
     if (delete)
-        AlertDialog(
+        LensDialog(DialogMark.Delete,
             onDismissRequest = { delete = false },
             title = { Text("Delete saved phone activity?") },
             text = {

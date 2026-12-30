@@ -13,6 +13,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -56,32 +62,49 @@ import kotlinx.coroutines.delay
             delay(if(held)1500 else 4000)
         }
     }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            Text("Call limit",style=MaterialTheme.typography.titleMedium)
-            if(enabled && ready){
-                Text(clockTime((cfg.policy.minutes*60000L-used).coerceAtLeast(0L))+" left · ${cfg.policy.minutes} min daily")
-                LinearProgressIndicator(progress={ (used/(cfg.policy.minutes*60000f)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
-            }else Text(if(enabled)"Call log needed for daily minutes" else "Off · Incoming and outgoing calls",style=MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                FilledTonalButton({guard {editing=true}}){Text(if(enabled)"Edit limit" else "Set call limit")}
-                if(held)TextButton({c.startActivity(Intent(c,PhoneActivity::class.java))}){Text("Dial pad")}
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Icon(Icons.Outlined.Call, null, Modifier.padding(10.dp).size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Call limit", style = MaterialTheme.typography.titleMedium)
+                    Text(if (enabled) "${cfg.policy.minutes} min per day" else "Incoming and outgoing calls",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (!enabled) "Off" else if (!held && (!ready || !incoming || !outgoing)) "Setup" else "On",
+                    style = MaterialTheme.typography.labelLarge)
             }
-            if(enabled && !held){
-                Text("$dialer · New calls only",style=MaterialTheme.typography.bodySmall)
-                fun filterState(id:String, granted:Boolean) = when {
+            if (enabled && ready) {
+                Text(clockTime((cfg.policy.minutes * 60000L - used).coerceAtLeast(0L)) + " left",
+                    style = MaterialTheme.typography.headlineSmall)
+                LinearProgressIndicator(progress = { (used / (cfg.policy.minutes * 60000f)).coerceIn(0f,1f) },
+                    modifier = Modifier.fillMaxWidth())
+            }
+            if (enabled && !held) {
+                fun status(id: String, granted: Boolean) = when {
                     !role.isRoleAvailable(id) -> "Unavailable"
                     !granted -> "Off"
                     !ready -> "No call log"
                     else -> "On"
                 }
-                Text("Incoming · ${filterState(RoleManager.ROLE_CALL_SCREENING,incoming)}")
-                Text("Outgoing · ${filterState(RoleManager.ROLE_CALL_REDIRECTION,outgoing)}")
-                if(incoming && !contacts) Text("Contacts access is needed for known numbers.")
-                Text("Only the default Phone app can end active calls at the limit.",style=MaterialTheme.typography.bodySmall)
-                if(!ready)Text("If Android denies call history, only the linked phone limit applies.",style=MaterialTheme.typography.bodySmall)
+                Text("$dialer · New calls only", style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Incoming · " + status(RoleManager.ROLE_CALL_SCREENING,incoming), style = MaterialTheme.typography.labelMedium)
+                    Text("Outgoing · " + status(RoleManager.ROLE_CALL_REDIRECTION,outgoing), style = MaterialTheme.typography.labelMedium)
+                }
+                if (!ready || (incoming && !contacts)) Text(
+                    if (!ready) "Allow call log access to count minutes." else "Allow contacts to filter saved numbers.",
+                    style = MaterialTheme.typography.bodySmall)
             }
-            TextButton(permissions){Text("Call permissions")}
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button({ guard { editing = true } }, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) {
+                    Text(if (enabled) "Edit limit" else "Set limit")
+                }
+                OutlinedButton(permissions, Modifier.weight(1f), contentPadding = PaddingValues(8.dp)) { Text("Permissions") }
+            }
+            if (held) TextButton({ c.startActivity(Intent(c,PhoneActivity::class.java)) }) { Text("Dial pad") }
         }
     }
     if(!editing)return
@@ -91,34 +114,69 @@ import kotlinx.coroutines.delay
     var numbers by remember {mutableStateOf(cfg.policy.exceptions)}
     var raw by remember {mutableStateOf("")}
     val normalized=cfg.normalize(raw)
-    AlertDialog(onDismissRequest={editing=false},title={Text("Daily call limit")},text={
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            SettingSwitch("Limit calls","Connected time only",on){on=it}
-            if(on){
-                OutlinedTextField(minutes,{minutes=it.filter(Char::isDigit).take(4)},label={Text("Minutes per day")},singleLine=true,
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),isError=minutes.toIntOrNull() !in 1..1440)
-                SettingSwitch("Use phone limit too","Apply the phone allowance to calls",follow){follow=it}
-                Text("Always allowed",style=MaterialTheme.typography.titleSmall)
-                numbers.sorted().forEach { n ->
-                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                        Text(n,Modifier.weight(1f));TextButton({numbers=numbers-n}){Text("Remove")}
-                    }
+    val valid = minutes.toIntOrNull() in 1..1440 && (raw.isBlank() || normalized != null)
+    Dialog(onDismissRequest = { editing = false }) {
+        Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Daily call limit", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Switch(on, { on = it }, modifier = Modifier.semantics { contentDescription = "Limit calls" })
                 }
-                OutlinedTextField(raw,{raw=it.take(28)},label={Text("Number with country code")},singleLine=true,
-                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Phone),isError=raw.isNotBlank() && normalized==null)
-                TextButton({normalized?.let { numbers=numbers+it;raw="" }},enabled=normalized!=null){Text("Add number")}
-                Text(if(held)"Other calls end at the limit. Emergency calls stay available." else "After the limit, only allowed numbers and emergency calls pass supported filters.",style=MaterialTheme.typography.bodySmall)
-                if(!held)Text("Uses completed calls from your call log. Active calls continue.",style=MaterialTheme.typography.bodySmall)
-            }else if(held)TextButton({c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))}){Text("Change default Phone app")}
+                if (on) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Connected minutes per day", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(30,60,90,120).forEach { amount ->
+                            Surface(onClick = { minutes = amount.toString() }, modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (minutes == amount.toString()) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceContainerHighest) {
+                                Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
+                                    Text(amount.toString(), style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(4) },
+                        Modifier.fillMaxWidth(), shape = RoundedCornerShape(15.dp), singleLine = true,
+                        suffix = { Text("min") }, label = { Text("Minutes per day") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = minutes.toIntOrNull() !in 1..1440)
+                    SettingSwitch("Link phone limit", "Also restrict calls when phone time runs out", follow) { follow = it }
+                    HorizontalDivider()
+                    Text("Always allowed", style = MaterialTheme.typography.titleSmall)
+                    numbers.sorted().forEach { number ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(number, Modifier.weight(1f))
+                            IconButton({ numbers = numbers - number }) { Icon(Icons.Outlined.Close, "Remove $number") }
+                        }
+                    }
+                    OutlinedTextField(raw, { raw = it.take(28) }, Modifier.fillMaxWidth(),
+                        label = { Text("Phone number") }, placeholder = { Text("+91 …") },
+                        singleLine = true, shape = RoundedCornerShape(15.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        isError = raw.isNotBlank() && normalized == null,
+                        trailingIcon = {
+                            IconButton({ normalized?.let { numbers = numbers + it; raw = "" } }, enabled = normalized != null) {
+                                Icon(Icons.Outlined.Add, "Add number")
+                            }
+                        })
+                    Text(if (held) "Emergency calls stay available." else
+                        "Your dialer keeps active calls connected. Limits apply to new calls. Emergency calls stay available.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Text("Daily call limits will be off. Your saved numbers stay on this phone.")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton({ editing = false }, Modifier.weight(1f)) { Text("Cancel") }
+                    Button({
+                        if (on) cfg.save(true, CallPolicy(minutes.toInt(), normalized?.let { numbers + it } ?: numbers, follow))
+                        else cfg.save(false, cfg.policy)
+                        enabled = on
+                        editing = false
+                    }, Modifier.weight(1f), enabled = !on || valid) { Text("Save") }
+                }
+            }
         }
-    },confirmButton={TextButton({
-        if(on)cfg.save(true,CallPolicy(minutes.toInt(),if(normalized!=null)numbers+normalized else numbers,follow))
-        else cfg.save(false,cfg.policy)
-        enabled=on
-        editing=false
-
-    },enabled=!on || (minutes.toIntOrNull() in 1..1440 && (raw.isBlank() || normalized!=null))){Text("Save")}},
-    dismissButton={TextButton({editing=false}){Text("Cancel")}})
+    }
 }
 
 @Composable internal fun CallReportSettings(permissions:()->Unit){

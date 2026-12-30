@@ -108,7 +108,7 @@ internal fun DriveSettings(model: AppModel) {
         if (error.isNotEmpty() || warning != null)
             Text(error.ifEmpty { warning.orEmpty() }, color = MaterialTheme.colorScheme.error)
     }
-    if (confirm) AlertDialog({ confirm = false }, title = { Text("Restore and resume sync?") },
+    if (confirm) LensDialog(DialogMark.Restore, { confirm = false }, title = { Text("Restore and resume sync?") },
         text = { Text("Restore replaces overlapping visits and resumes sync.") },
         confirmButton = { TextButton({ confirm = false; work { drive.restore() } }) { Text("Restore") } },
         dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } })

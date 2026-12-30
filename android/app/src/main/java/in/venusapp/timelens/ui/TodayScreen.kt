@@ -83,10 +83,5 @@ internal fun TodayScreen(state: UiState, model: AppModel, onApps: () -> Unit, on
             }
         }
         if (day.sessions.isEmpty()) EmptyActivity()
-        Text(
-            "${state.blocksToday} blocked openings today",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }

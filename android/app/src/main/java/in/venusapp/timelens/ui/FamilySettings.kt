@@ -158,7 +158,7 @@ internal fun FamilySettings(model:AppModel, page:SettingsPage, open:(SettingsPag
         }
         TextButton({open(SettingsPage.Access)}) { Text("Permissions") }
     }
-    if(confirm) AlertDialog(onDismissRequest={confirm=false;proposal=null},title={Text(if(telegram && (paired || addJudge))"Share with both?" else if(telegram)"Share with Telegram?" else "Share with TimeJudge?")},
+    if(confirm) LensDialog(DialogMark.People, onDismissRequest={confirm=false;proposal=null},title={Text(if(telegram && (paired || addJudge))"Share with both?" else if(telegram)"Share with Telegram?" else "Share with TimeJudge?")},
         text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
             proposal?.let {
                 Text(Wire.matchNumber(it.secret),style=MaterialTheme.typography.headlineLarge)

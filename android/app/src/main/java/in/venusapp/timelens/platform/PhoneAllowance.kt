@@ -77,12 +77,18 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
         setColor(color)
         cornerRadii=floatArrayOf(20f,20f,0f,0f,0f,0f,20f,20f).map { dp(it.toInt()).toFloat() }.toFloatArray()
     }
+    private var paymentVisible = false
+    fun setPaymentVisible(visible: Boolean) {
+        if (paymentVisible == visible) return
+        paymentVisible = visible
+        if (visible) dismiss() else start()
+    }
     fun start() {
         stop()
         refresh=scope.launch {
             while(isActive) {
                 val prefs=Preferences(service)
-                val visible=service.interactive() && prefs.blocksEnabled &&
+                val visible=!paymentVisible && service.interactive() && prefs.blocksEnabled &&
                     service.getSharedPreferences("timelens",0).getBoolean("edge",true) &&
                     prefs.effectiveBudgets.any { it.phone && it.window(ZonedDateTime.now())!=null }
                 if(!visible) dismiss() else if(view==null) show(false)
@@ -102,7 +108,7 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
     }
     private fun show(expand:Boolean) {
         dismiss()
-        if(!service.interactive()) return
+        if(paymentVisible || !service.interactive()) return
         val box=LinearLayout(service).apply {
             orientation=LinearLayout.VERTICAL
             gravity=Gravity.CENTER

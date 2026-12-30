@@ -66,12 +66,12 @@ internal fun OnlineBackupSettings() {
         var repo by remember { mutableStateOf("") }
         var token by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
+        LensDialog(DialogMark.Cloud,
             properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             onDismissRequest = { if (!busy) setup = false },
             title = { Text("Connect private GitHub storage") },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Create a private repository and a fine-grained token scoped to that repository with Contents read and write. GitHub stores the reports online.")
                     OutlinedTextField(repo, { repo = it.trim() }, label = { Text("owner/repository") },
                         enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth())

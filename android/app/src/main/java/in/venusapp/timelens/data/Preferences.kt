@@ -338,7 +338,7 @@ class Preferences(context: Context) {
         get() =
             prefs.getString(
                 "blockMessage",
-                "{app} can wait. Take a breath and return to what matters.",
+                "{app} can wait.",
             ) ?: ""
         set(value) {
             prefs.edit().putString("blockMessage", value.take(500)).apply()

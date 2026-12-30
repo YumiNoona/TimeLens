@@ -6,6 +6,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +117,7 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
         onPauseOrDispose {}
     }
     val permitted = notifications.areNotificationsEnabled()
+    var customAlert by remember { mutableStateOf(false) }
     var extra by remember {mutableStateOf("")}
     fun select(value:Int){
         val adding=value !in b.alertMinutes
@@ -131,10 +137,10 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(horizontal = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = close) { Text("Cancel") }
-                    Spacer(Modifier.weight(1f))
-                    if (existing) TextButton(onClick = { deleting = true }) { Text("Delete") }
-                    Button(enabled = valid, onClick = {
+                    IconButton(close) { Icon(Icons.Outlined.Close, "Cancel") }
+                    Text("Daily allowance", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (existing) IconButton({ deleting = true }) { Icon(Icons.Outlined.DeleteOutline, "Delete limit") }
+                    Button(contentPadding = PaddingValues(horizontal = 16.dp), enabled = valid, onClick = {
                         save(b.copy(name = b.name.trim().ifEmpty { if (b.phone) "Whole phone" else "App group" },
                             minutes = minutes.toInt(), start = from!!, end = until!!, breakUntil = 0,
                             alertMinutes = b.alertMinutes.filter { it in 1 until minutes.toInt() }.toSet()))
@@ -142,72 +148,88 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
                 }
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
                     item {
-                        Text("Daily allowance", style = MaterialTheme.typography.headlineSmall)
-                        SettingSwitch("Enabled", "Counts earlier use today", b.enabled) { b = b.copy(enabled = it) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(true, false).forEach { phone ->
-                                FilterChip(b.phone == phone, { if (phone != b.phone) b = b.copy(phone = phone, packages = emptySet(), continueAfterPhone = !phone, countPlayback = !phone) },
-                                    { Text(if (phone) "Whole phone" else "App group") })
+                        AllowanceCard {
+                            SettingSwitch("Enabled", "Includes earlier use today", b.enabled) { b = b.copy(enabled = it) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(true, false).forEach { phone ->
+                                    Option(if (phone) "Whole phone" else "App group",
+                                        if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Apps,
+                                        b.phone == phone) {
+                                        if (phone != b.phone) b = b.copy(phone = phone, packages = emptySet(),
+                                            continueAfterPhone = !phone, countPlayback = !phone)
+                                    }
+                                }
                             }
-                        }
-                    }
-                    item {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(b.name, { b = b.copy(name = it.take(36)) }, Modifier.weight(2f),
+                            OutlinedTextField(b.name, { b = b.copy(name = it.take(36)) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
                                 label = { Text("Name (optional)") }, singleLine = true)
-                            OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(4) }, Modifier.weight(1f),
-                                label = { Text("Minutes") }, singleLine = true, isError = minutes.toIntOrNull() !in 1..1440,
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                for (n in listOf(30,60,120,180)) {
+                                    Option(if (n == 30) "30m" else "${n/60}h", null, minutes == n.toString()) { minutes = n.toString() }
+                                }
+                            }
+                            OutlinedTextField(minutes, { minutes = it.filter(Char::isDigit).take(4) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                                label = { Text("Daily minutes") }, singleLine = true, isError = minutes.toIntOrNull() !in 1..1440,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                         }
                     }
-                    item {
+                    if (!b.phone) item { AllowanceCard {
                         if (!b.phone) {
                             SettingSwitch("Background playback", "Count audio and video with the screen off", b.countPlayback) {
                                 b = b.copy(countPlayback = it)
                             }
                             if (b.countPlayback && !access) {
-                                Text("Allow notification access to time and pause media. TimeLens ignores messages.",
-                                    style = MaterialTheme.typography.bodySmall)
-                                Text("After saving, go to Settings → Permissions → Playback access.", style = MaterialTheme.typography.bodySmall)
+                                Text("Allow Playback access in Permissions.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         if (!b.phone) SettingSwitch("Continue after phone limit","Use this group’s remaining minutes", b.continueAfterPhone) {
                             b=b.copy(continueAfterPhone=it)
                         }
+                    } }
+                    item { AllowanceCard {
+                        Text("Schedule", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(start, { start = it.take(5) }, Modifier.weight(1f), singleLine = true,
-                                label = { Text("From · HH:mm") }, isError = from == null)
-                            OutlinedTextField(end, { end = it.take(5) }, Modifier.weight(1f), singleLine = true,
-                                label = { Text("Until · HH:mm") }, isError = until == null || from != null && from >= until)
+                            OutlinedTextField(start, { start = it.take(5) }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), singleLine = true,
+                                label = { Text("From") }, isError = from == null)
+                            OutlinedTextField(end, { end = it.take(5) }, Modifier.weight(1f), shape = RoundedCornerShape(14.dp), singleLine = true,
+                                label = { Text("Until") }, isError = until == null || from != null && from >= until)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             (1..7).forEach { d ->
                                 Surface(onClick = { b = b.copy(days = if (d in b.days) b.days - d else b.days + d) },
-                                    modifier = Modifier.weight(1f).padding(vertical = 8.dp), shape = MaterialTheme.shapes.small,
+                                    modifier = Modifier.weight(1f).semantics { selected = d in b.days }, shape = RoundedCornerShape(10.dp),
                                     color = if (d in b.days) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {
                                     Box(Modifier.height(44.dp), contentAlignment = Alignment.Center) {
-                                        Text(java.time.DayOfWeek.of(d).name.take(2), style = MaterialTheme.typography.labelSmall)
+                                        Text(java.time.DayOfWeek.of(d).name.lowercase().take(2).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
                             }
                         }
                         if (b.days.isEmpty()) Text("Choose at least one day.")
+                        if (from == null || until == null || from >= until) Text("Use HH:mm with an end after the start.", color = MaterialTheme.colorScheme.error)
+                    } }
+                    item { AllowanceCard {
+                        Text("Protection", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Strength.entries.forEach { level ->
-                                FilterChip(b.strength == level, { b = b.copy(strength = level) }, { Text(level.name) })
+                                val icon = when (level) {
+                                    Strength.Normal -> Icons.Outlined.Spa
+                                    Strength.Medium -> Icons.Outlined.Shield
+                                    Strength.Strict -> Icons.Outlined.Lock
+                                }
+                                Option(level.name, icon, b.strength == level) { b = b.copy(strength = level) }
                             }
                         }
                         Text(when (b.strength) {
-                            Strength.Normal -> "Five-minute breaks allowed. Your blocking PIN applies if set."
+                            Strength.Normal -> "Five-minute breaks allowed."
                             Strength.Medium -> if (hasPin) "Each five-minute break requires your PIN."
                                 else "Set a blocking PIN in Settings first."
-                            Strength.Strict -> "No breaks. Protect edits with a blocking PIN in Settings."
+                            Strength.Strict -> "No breaks until the next window."
                         }, style = MaterialTheme.typography.bodySmall)
-                    }
+                    } }
                     item {
                         val cap=minutes.toIntOrNull() ?: 0
-                        if(cap>1){
-                            Text("Warn me with time left", style=MaterialTheme.typography.titleMedium)
+                        if(cap>1) AllowanceCard {
+                            Text("Time warnings", style=MaterialTheme.typography.titleMedium)
                             val options=(setOf(60,30,15,5)+b.alertMinutes).filter{it in 1 until cap}.sortedDescending()
                             options.chunked(4).forEach { row ->
                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
@@ -216,10 +238,11 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
                                     }
                                 }
                             }
-                            Row(verticalAlignment=Alignment.CenterVertically){
+                            if (!customAlert) TextButton({ customAlert = true }) { Text("+ Custom warning") }
+                            else Row(verticalAlignment=Alignment.CenterVertically){
                                 OutlinedTextField(extra,{extra=it.filter(Char::isDigit).take(4)},Modifier.weight(1f),singleLine=true,
                                     keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),label={Text("Custom minutes left")})
-                                TextButton({select(extra.toInt());extra=""},enabled=extra.toIntOrNull() in 1 until cap && extra.toIntOrNull() !in b.alertMinutes){Text("Add")}
+                                TextButton({select(extra.toInt());extra="";customAlert=false},enabled=extra.toIntOrNull() in 1 until cap && extra.toIntOrNull() !in b.alertMinutes){Text("Add")}
                             }
                             if(b.alertMinutes.any { it in 1 until cap }){
                                 SettingSwitch("Vibrate","With each notification",b.vibrate){b=b.copy(vibrate=it)}
@@ -228,11 +251,13 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
                         }
                     }
                     item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text((if (b.phone) "Always allowed" else "Share this allowance") + " · ${b.packages.size}",
                             style = MaterialTheme.typography.titleMedium)
                         Text(if (b.phone) "Exceptions and essential apps stay available."
-                            else "Choose at least one app. All selected apps stop together.", style = MaterialTheme.typography.bodySmall)
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search apps") })
+                            else "Choose apps that share this limit.", style = MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Search apps") }, shape = RoundedCornerShape(14.dp))
+                        }
                     }
                     items(installed.filter { it.label.contains(query, true) || it.app.contains(query, true) }, key = { it.app }) { app ->
                         val checked = app.app in b.packages
@@ -248,7 +273,27 @@ private fun BudgetEditor(original: SharedBudget, installed: List<InstalledApp>, 
             }
         }
     }
-    if (deleting) AlertDialog({ deleting = false }, title = { Text("Delete this limit?") },
+    if (deleting) LensDialog(DialogMark.Delete, { deleting = false }, title = { Text("Delete this limit?") },
         confirmButton = { TextButton({ save(null) }) { Text("Delete") } },
         dismissButton = { TextButton({ deleting = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun AllowanceCard(content: @Composable ColumnScope.() -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+    }
+}
+
+@Composable
+private fun RowScope.Option(label: String, image: ImageVector?, active: Boolean, click: () -> Unit) {
+    Surface(onClick = click, modifier = Modifier.weight(1f).semantics { selected = active },
+        shape = RoundedCornerShape(12.dp),
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
+            if (image != null) Icon(image, null, Modifier.size(16.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }

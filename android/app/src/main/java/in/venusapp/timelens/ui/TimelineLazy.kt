@@ -199,7 +199,7 @@ internal fun LazyListScope.timelineItems(content: TimelineContent, options: Time
         if (filters) {
             var category by remember { mutableStateOf(options.category) }
             var sort by remember { mutableStateOf(options.sort) }
-            AlertDialog(
+            LensDialog(DialogMark.Filter,
                 onDismissRequest = { filters = false },
                 title = { Text("History filters") },
                 text = {

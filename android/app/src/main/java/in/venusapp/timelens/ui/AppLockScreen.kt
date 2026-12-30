@@ -63,9 +63,9 @@ internal fun UnlockScreen(lock: AppLock, onUnlock: () -> Unit) {
     var error by remember {mutableStateOf("")}
     val scope=rememberCoroutineScope()
     val available=enroll || lock.hasRecovery
-    AlertDialog(onDismissRequest={if(!busy)show=false},properties=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn),
+    LensDialog(DialogMark.Lock, onDismissRequest={if(!busy)show=false},properties=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn),
         title={Text(if(enroll)"Set recovery details" else "Reset app PIN")},
-        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        text={Column(Modifier,verticalArrangement=Arrangement.spacedBy(10.dp)){
             if(!available)Text("Recovery was not set up on this phone. Your existing PIN is required.")
             else {
                 Text(if(enroll)"Use a unique passphrase of 12+ characters. Saved only on this device. Never use your email account password."
@@ -117,12 +117,12 @@ internal fun AppLockSettings() {
     }
     if(enabled)Recovery(lock,true)
     action?.let { edit ->
-        AlertDialog(
+        LensDialog(DialogMark.Lock,
             properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
             onDismissRequest = { action = null },
             title = { Text(edit.title) },
             text = {
-                Column(Modifier.verticalScroll(rememberScrollState()),
+                Column(Modifier,
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     AppPinForm(lock, edit) {
                         enabled = lock.enabled

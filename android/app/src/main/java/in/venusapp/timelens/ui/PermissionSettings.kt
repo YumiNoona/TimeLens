@@ -159,7 +159,7 @@ internal fun PermissionSettings(model: AppModel,
         OutlinedButton(onClick = appInfo, modifier = Modifier.fillMaxWidth()) { Text("All Android app permissions") }
     }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    if (accessConsent) AlertDialog(
+    if (accessConsent) LensDialog(DialogMark.Access,
         onDismissRequest = { accessConsent = false },
         title = { Text("Enable Accessibility service?") },
         text = { Text("TimeLens uses Accessibility to detect app switches and enforce blocking rules. Website tracking requires a separate opt-in in Block → Settings. Android may require Allow restricted settings in App info.") },

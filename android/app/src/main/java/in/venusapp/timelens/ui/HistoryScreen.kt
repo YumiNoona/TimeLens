@@ -23,11 +23,18 @@ internal fun HistoryScreen(
     onDate: (LocalDate) -> Unit = { model.refresh(it) },
     onAccess: () -> Unit = {},
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
+    var custom by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
     var showTaps by rememberSaveable { mutableStateOf(false) }
     val range = state.historyRange
-    val end = if (range == 365 || range == 500) LocalDate.now() else state.date
+    val end = state.date
     val report = state.report?.takeIf { it.end == end && it.days == range }
+    if (choosing) CompactCalendar(end, end.minusDays(range - 1L), { choosing = false }) { first, last ->
+        custom = true
+        choosing = false
+        onDate(last)
+        model.setHistoryRange((last.toEpochDay() - first.toEpochDay()).toInt() + 1)
+    }
     val apps = report?.apps.orEmpty()
     val timelineOptions = rememberTimelineOptions()
     val timeline = rememberTimelineContent(state, timelineOptions)
@@ -71,40 +78,12 @@ internal fun HistoryScreen(
         item(key = "history-controls") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 SectionTitle("Your history.", "Trends across days, plus every visit in order.")
-                if (range == 365)
-                    Text(
-                        "Last year · choose any saved day to inspect its visits below.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                HistoryRangeSelector(range, model::setHistoryRange)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(range == 1, { model.setHistoryRange(1) }, { Text("Day") })
-                    TextButton(onClick = {
-                        val date = state.date
-                        val start = maxOf(date.minusDays(range - 1L), LocalDate.now().minusDays(500))
-                        android.app.DatePickerDialog(context, { _, y, m, d ->
-                            model.setHistoryRange((date.toEpochDay() - LocalDate.of(y, m + 1, d).toEpochDay()).toInt() + 1)
-                        }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
-                            setTitle("Start date · ends $date")
-                            datePicker.minDate = LocalDate.now().minusDays(500).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                            datePicker.maxDate = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        }.show()
-                    }) { Text("Custom start") }
-                    Text("$range d", style = MaterialTheme.typography.labelMedium)
+                HistoryRangeSelector(if (custom) 0 else range) { days ->
+                    if (days == 0) choosing = true else {
+                        custom = false
+                        model.setHistoryRange(days)
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextButton(onClick = {
-                        val weekEnd = minOf(state.date.plusDays(7L - state.date.dayOfWeek.value), LocalDate.now())
-                        model.setHistoryRange(weekEnd.dayOfWeek.value)
-                        onDate(weekEnd)
-                    }) { Text("Calendar week") }
-                    TextButton(onClick = {
-                        val monthEnd = minOf(state.date.withDayOfMonth(state.date.lengthOfMonth()), LocalDate.now())
-                        model.setHistoryRange(monthEnd.dayOfMonth)
-                        onDate(monthEnd)
-                    }) { Text("Calendar month") }
-                }
-                Text("${end.minusDays(range - 1L)}  –  $end", style = MaterialTheme.typography.titleSmall)
                 Row(
                     Modifier.height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -154,7 +133,7 @@ internal fun HistoryScreen(
             }
         }
         item(key = "week-chart") { WeekChart(state, onDate) }
-        item(key = "category-chart") { CategoryChart(apps) }
+        if (apps.isNotEmpty()) item(key = "category-chart") { CategoryChart(apps) }
         if (apps.isNotEmpty())
             item(key = "period-app-title") {
                 OutlinedCard(
@@ -238,19 +217,12 @@ internal fun HistoryScreen(
             }
         }
         timelineItems(timeline, timelineOptions)
-        item(key = "website-title") {
+        if (web.isNotEmpty()) item(key = "website-title") {
             SectionTitle(
                 "Website history",
                 "Observed domains on the selected day · included in browser app time",
             )
         }
-        if (web.isEmpty())
-            item(key = "website-empty") {
-                InfoCard(
-                    "No website observations",
-                    "Enable website tracking in Block.",
-                )
-            }
         items(web, key = { "website:${it.first}" }, contentType = { "website-row" }) { (host, ms) ->
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Row(

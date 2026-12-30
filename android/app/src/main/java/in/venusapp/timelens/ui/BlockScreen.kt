@@ -93,14 +93,13 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                 SettingsGroup("Display") {
                     val store = context.getSharedPreferences("timelens", 0)
                     var edge by remember { mutableStateOf(store.getBoolean("edge", true)) }
-                    SettingSwitch("Time remaining", "Side tab during a phone limit", edge) { value ->
+                    SettingSwitch("Time remaining", "Hidden in Google Pay and PhonePe", edge) { value ->
                         edge = value
                         store.edit().putBoolean("edge", value).apply()
                         AppBlockService.changed(context)
                     }
                     OutlinedButton({ banner = true }, Modifier.fillMaxWidth()) { Text("Customize blocking banner") }
                 }
-                TextButton(permissions) { Text("Review Android permissions") }
             }
         }
         if (section == 0) item(key = "shared-budgets") {
@@ -299,12 +298,12 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
             onDismiss = { pending = null },
         )
     if (disclosure)
-        AlertDialog(
+        LensDialog(DialogMark.Shield,
             onDismissRequest = { disclosure = false },
             title = { Text("Enable app blocking?") },
             text = {
                 Text(
-                    "TimeLens uses Android Accessibility to detect app switches and cover selected apps. Keyboard visibility and idle estimates, tap times and website address-bar access each require separate opt-in. Online backup sends recorded usage only after you enable it in Settings. Android may ask you to allow restricted settings for a downloaded APK."
+                    "Accessibility detects app switches and covers blocked apps. Website, tap and keyboard tracking require separate consent."
                 )
             },
             confirmButton = {
@@ -321,12 +320,12 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
             dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Cancel") } },
         )
     if (websites)
-        AlertDialog(
+        LensDialog(DialogMark.Web,
             onDismissRequest = { websites = false },
-            title = { Text("Allow browser address-bar access?") },
+            title = { Text("Track website visits?") },
             text = {
                 Text(
-                    "TimeLens will look up only known browser address-bar controls using Accessibility. It saves hostnames and observed foreground time locally, including private tabs if the browser exposes them. It does not read webpage text, passwords, URL paths or search queries. Hidden address bars and unsupported browsers cannot be tracked or blocked reliably. You can turn this off and delete saved website history."
+                    "Accessibility saves visible browser domains and visit times, including exposed private tabs. Hidden addresses can be missed. Website history is included in enabled backups."
                 )
             },
             confirmButton = {
@@ -348,7 +347,7 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                 it.app !in safe &&
                     (it.label.contains(search, true) || it.app.contains(search, true))
             }
-        AlertDialog(
+        LensDialog(DialogMark.Apps,
             onDismissRequest = { chooser = false },
             title = { Text("Choose an app") },
             text = {
@@ -414,27 +413,20 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
     if (banner) {
         var title by rememberSaveable { mutableStateOf(prefs.blockTitle) }
         var message by rememberSaveable { mutableStateOf(prefs.blockMessage) }
-        AlertDialog(
+        LensDialog(DialogMark.Shield,
             onDismissRequest = { banner = false },
-            title = { Text("Blocking banner") },
+            title = {},
             text = {
                 Column(
                     Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.large,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Icon(Icons.Outlined.Shield, null, Modifier.size(40.dp))
-                            Text(title, style = MaterialTheme.typography.titleLarge)
-                            Text(message.replace("{app}", "Instagram"))
-                        }
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(title.ifBlank { "Title" }, style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Text(message.replace("{app}", "Instagram"), style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
                     OutlinedTextField(
                         title,
@@ -447,7 +439,7 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                     OutlinedTextField(
                         message,
                         { message = it.take(500) },
-                        label = { Text("Message · {app} inserts the app or site") },
+                        label = { Text("Message · {app} for name") },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                     )
@@ -465,7 +457,7 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                         }
                     }
                 ) {
-                    Text("Save banner")
+                    Text("Save")
                 }
             },
             dismissButton = { TextButton(onClick = { banner = false }) { Text("Cancel") } },
@@ -495,7 +487,7 @@ private fun BlockRuleEditor(
     val valid =
         (!web || host != null) &&
             (mode == "strict" || minutes.toIntOrNull()?.let { it in 1..1440 } == true)
-    AlertDialog(
+    LensDialog(DialogMark.Rules,
         onDismissRequest = onDismiss,
         title = { Text(if (web) "Website rule" else label) },
         text = {

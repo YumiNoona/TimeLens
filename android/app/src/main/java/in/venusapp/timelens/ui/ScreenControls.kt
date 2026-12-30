@@ -30,8 +30,8 @@ internal fun HistoryRangeSelector(days: Int, onChange: (Int) -> Unit) {
                 Modifier.fillMaxWidth().padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf(7, 30, 90, 365, 500).forEach { value ->
-                    val label = if (value == 365) "1 year" else "$value days"
+                listOf(7, 30, 365, 0).forEach { value ->
+                    val label = when (value) { 0 -> "Custom date range"; 365 -> "1 year"; else -> "$value days" }
                     Surface(
                         onClick = { onChange(value) },
                         shape = RoundedCornerShape(12.dp),
@@ -54,7 +54,8 @@ internal fun HistoryRangeSelector(days: Int, onChange: (Int) -> Unit) {
                                 .padding(horizontal = 4.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
+                            if (value == 0) Icon(Icons.Outlined.DateRange, null, Modifier.size(21.dp))
+                            else Text(
                                 if (short) if (value == 365) "1yr" else "${value}d" else label,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,

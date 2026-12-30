@@ -63,7 +63,11 @@ internal fun EmptyActivity() =
 
 @Composable
 internal fun DateSelector(date: LocalDate, onDate: (LocalDate) -> Unit) {
-    val context = LocalContext.current
+    var picking by remember { mutableStateOf(false) }
+    if (picking) CompactCalendar(date, null, { picking = false }) { _, selected ->
+        picking = false
+        onDate(selected)
+    }
     val earliest = LocalDate.now().minusDays(500)
     Row(
         Modifier.fillMaxWidth(),
@@ -73,23 +77,7 @@ internal fun DateSelector(date: LocalDate, onDate: (LocalDate) -> Unit) {
         IconButton(onClick = { onDate(date.minusDays(1)) }, enabled = date > earliest) {
             Icon(Icons.Outlined.ChevronLeft, "Previous day")
         }
-        TextButton(
-            onClick = {
-                android.app
-                    .DatePickerDialog(
-                        context,
-                        { _, year, month, day -> onDate(LocalDate.of(year, month + 1, day)) },
-                        date.year,
-                        date.monthValue - 1,
-                        date.dayOfMonth,
-                    )
-                    .apply {
-                        datePicker.minDate = earliest.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                        datePicker.maxDate = System.currentTimeMillis()
-                    }
-                    .show()
-            }
-        ) {
+        TextButton(onClick = { picking = true }) {
             Icon(Icons.Outlined.CalendarMonth, null)
             Spacer(Modifier.width(8.dp))
             Text(

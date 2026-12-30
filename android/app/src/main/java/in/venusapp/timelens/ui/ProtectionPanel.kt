@@ -165,7 +165,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit, permi
     OutlinedButton(onClick = { guard { release = true } }, enabled = !busy,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.fillMaxWidth()) { Text("Stop limits and release policies") }
-    if (release) AlertDialog(onDismissRequest = { release = false },
+    if (release) LensDialog(DialogMark.Shield, onDismissRequest = { release = false },
         title = { Text("Stop all TimeLens limits?") },
         text = { Text("Stops focus, app, web, media and call limits. Releases TimeLens install, clock and uninstall restrictions. Keeps your PIN, saved rules, analytics, backups and Android enrollment.") },
         confirmButton = { TextButton(onClick = {
@@ -190,7 +190,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit, permi
         dismissButton = { TextButton(onClick = { release = false }) { Text("Cancel") } })
     error?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     if (confirm)
-        AlertDialog(
+        LensDialog(DialogMark.Shield,
             onDismissRequest = { confirm = false },
             title = { Text("Block uninstall on this managed device?") },
             text = {

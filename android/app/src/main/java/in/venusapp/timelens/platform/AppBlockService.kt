@@ -31,6 +31,13 @@ class AppBlockService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var overlay: View? = null
     private var foreground = ""
+        set(value) {
+            field = value
+            phoneEdge.setPaymentVisible(isPaymentApp(value))
+        }
+
+    private fun isPaymentApp(app: String) = app == "com.google.android.apps.nbu.paisa.user" ||
+        app == "com.phonepe.app" || app == "com.google.android.apps.walletnfcrel"
     private var overlayApp = ""
     private var overlayTarget = ""
     private var overlayReason = ""
@@ -59,7 +66,7 @@ class AppBlockService : AccessibilityService() {
             }
         }
         sample = null
-        if (stop || !signalsEnabled || !interactive() || foreground.isBlank() || foreground in safePackages()) return
+        if (stop || !signalsEnabled || !interactive() || foreground.isBlank() || isPaymentApp(foreground) || foreground in safePackages()) return
         handler.postDelayed(sampleTask, 10_000)
         if (overlay != null) return
         val keyboard = runCatching {
@@ -189,7 +196,7 @@ class AppBlockService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (app == foreground) lastActivity = System.currentTimeMillis()
             if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || !Preferences(applicationContext).tapHistory) return
-            if (app != foreground || overlay != null || event.isPassword || app in safePackages()) return
+            if (app != foreground || overlay != null || event.isPassword || isPaymentApp(app) || app in safePackages()) return
             val at = System.currentTimeMillis()
             scope.launch(Dispatchers.IO) {
                 runCatching {

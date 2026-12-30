@@ -181,7 +181,7 @@ internal fun AppsScreen(
         var selection by remember { mutableStateOf(category) }
         var ordering by remember { mutableStateOf(sort) }
         var all by remember { mutableStateOf(installed) }
-        AlertDialog(
+        LensDialog(DialogMark.Filter,
             onDismissRequest = { filters = false },
             title = { Text("Filter apps") },
             text = {
@@ -317,7 +317,7 @@ internal fun AppCard(app: AppUsage, model: AppModel) {
         var limit by remember { mutableStateOf(app.limit.toString()) }
         var exclude by remember { mutableStateOf(false) }
         val parsed = limit.toIntOrNull()
-        AlertDialog(
+        LensDialog(DialogMark.Apps,
             onDismissRequest = { editing = false },
             title = {
                 Row(

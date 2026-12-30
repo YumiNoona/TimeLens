@@ -50,7 +50,7 @@ internal fun PinChallenge(prefs: Preferences, onVerified: () -> Unit, onDismiss:
             }
         }
     }
-    AlertDialog(
+    LensDialog(DialogMark.Lock,
         onDismissRequest = onDismiss,
         title = { Text("Unlock blocking controls") },
         text = {

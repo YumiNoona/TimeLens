@@ -101,7 +101,9 @@ class HistoryAccordionTest {
         }
         compose.onNodeWithTag("history-range-365").performClick().assertIsSelected()
         assertEquals(365, days)
-        listOf("7d", "30d", "90d", "1yr").forEach { label ->
+        compose.onNodeWithTag("history-range-0").performClick().assertIsSelected()
+        assertEquals(0, days)
+        listOf("7d", "30d", "1yr").forEach { label ->
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label, useUnmergedTree = true).performSemanticsAction(
                 SemanticsActions.GetTextLayoutResult

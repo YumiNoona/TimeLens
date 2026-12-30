@@ -244,7 +244,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                     }
                 }
                 importRows?.let { rows ->
-                    AlertDialog(
+                    LensDialog(DialogMark.Restore,
                         onDismissRequest = { importRows = null },
                         title = { Text("Restore Android activity?") },
                         text = {
@@ -335,7 +335,7 @@ fun TimeLensApp(model: AppModel = viewModel()) {
                                         },
                                         colors =
                                             NavigationBarItemDefaults.colors(
-                                                indicatorColor = scheme.surfaceContainerHigh,
+                                                indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                                                 selectedIconColor = scheme.onSurface,
                                                 unselectedIconColor = scheme.onSurfaceVariant,
                                             ),

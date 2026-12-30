@@ -6,6 +6,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -32,7 +34,7 @@ internal fun BulkRulesDialog(
         remember(apps, search) {
             apps.filter { it.label.contains(search, true) || it.app.contains(search, true) }
         }
-    AlertDialog(
+    LensDialog(DialogMark.Rules,
         onDismissRequest = onDismiss,
         title = { Text("Create rules together") },
         text = {
@@ -42,11 +44,13 @@ internal fun BulkRulesDialog(
                         mode == "comfort",
                         onClick = { mode = "comfort" },
                         label = { Text("Comfort") },
+                        leadingIcon = { Icon(Icons.Outlined.Spa, null, Modifier.size(18.dp)) },
                     )
                     FilterChip(
                         mode == "strict",
                         onClick = { mode = "strict" },
                         label = { Text("Strict") },
+                        leadingIcon = { Icon(Icons.Outlined.Lock, null, Modifier.size(18.dp)) },
                     )
                 }
                 if (mode == "comfort")

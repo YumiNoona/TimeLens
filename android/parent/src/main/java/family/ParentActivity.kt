@@ -92,6 +92,7 @@ class ParentActivity:ComponentActivity(){
         super.onCreate(savedInstanceState)
         getSharedPreferences("private_bot",0).edit().clear().apply()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightStatusBars=true
         setContent {
             MaterialTheme(shapes=Shapes(medium=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),large=androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),colorScheme=lightColorScheme(primary=Ink,
                 surface=Paper,background=Paper,surfaceContainerLow=Color.White,outlineVariant=Color(0xffd8e5e1),secondaryContainer=Mint,onSecondaryContainer=Ink,
@@ -178,7 +179,7 @@ class ParentActivity:ComponentActivity(){
         LaunchedEffect(section,selected){ scroll.scrollTo(0) }
         Scaffold(Modifier.safeDrawingPadding().imePadding(),containerColor=Paper,
             contentWindowInsets=WindowInsets(0,0,0,0),bottomBar={
-                if(selected?.let {device(it).contains("secret")}==true)
+                if(selected?.let { reports.containsKey(it) || device(it).contains("secret") }==true)
                     JudgeTabs(section){section=it}
             }){ padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(18.dp),

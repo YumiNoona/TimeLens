@@ -58,6 +58,66 @@ test('signed private Telegram webhook to device and back, including retries',asy
   assert.match(sent.at(-1).text,/fixture usage/)
   assert.equal((await call('poll')).command,null)
   assert.equal((await call('answer',reply)).expired,true)
+  // Use the exact callback_data Telegram receives from each menu.
+  let seq=100
+  const callbacks=new Set()
+  async function click(card,label,stale=false){
+    const b=card.reply_markup.inline_keyboard.flat().find(b=>b.text.includes(label))
+    assert.ok(b?.callback_data,'Missing '+label)
+    const before=sent.length
+    const data=b.callback_data
+    callbacks.add(data.split(' ')[0])
+    await call('hook',{update_id:++seq,callback_query:{
+      id:String(seq),data,from:msg.from,message:{...msg,date:msg.date-(stale?601:0)}
+    }})
+    assert.equal(sent[before].callback_query_id,String(seq))
+    if(stale){assert.equal(sent[before].show_alert,true);return}
+    assert.equal(sent.length,before+2,data)
+    return sent.at(-1)
+  }
+  async function request(card,label,verb,text,listed=false){
+    const waiting=await click(card,label)
+    assert.match(waiting.text,/automatically/)
+    const {command}=await call('poll')
+    assert.equal(command.verb,verb)
+    await call('answer',{id:command.id,text,listed})
+    return sent.at(-1)
+  }
+  await call('hook',{update_id:++seq,message:{...msg,text:'/start'}})
+  const home=sent.at(-1)
+  await click(home,'Pair a phone')
+  await click(home,'Privacy')
+  await click(home,'Commands')
+  const devices=await click(home,'My devices')
+  const panel=await click(devices,'Test')
+  await click(panel,'Switch device')
+  const totals='2026-12-29 · 60 min · 10 visits'
+  const sample=totals+'\nMusic · 45 min · 2 visits\nMaps · 15 min · 8 visits'
+  const today=await request(panel,'Today','today',totals)
+  await click(today,'Device menu')
+  await click(today,'All devices')
+  const apps=await request(panel,'Top apps','apps',sample)
+  assert.match(apps.text,/▰.*75%/)
+  const visits=await request(apps,'Visits by app','apps',sample)
+  assert.match(visits.text,/1\. Maps/)
+  assert.match(visits.text,/80%/)
+  await request(visits,'Time by app','apps',sample)
+  const history=await click(panel,'History')
+  await request(history,'Today','today',totals)
+  await request(panel,'Status','status','Online')
+  const map=await request(panel,'Map','map','±5 m · https://maps.google.com/?q=37.42,-122.08')
+  assert.equal(map.reply_markup.inline_keyboard[0][0].url,'https://maps.google.com/?q=37.42,-122.08')
+  const breaks=await click(panel,'App breaks')
+  await click(breaks,'Pause 15',true)
+  assert.equal((await call('poll')).command,null)
+  for(const [label,verb] of [['Pause 15','lock'],['Pause 30','lock'],['End break','unlock']])
+    await request(breaks,label,verb,'fixture')
+  const limits=await request(panel,'Time limits','limits','Rules\n1 · Music · 40 min used / 120 min',true)
+  assert.match(limits.text,/1h 20m left/)
+  const rule=await click(limits,'Adjust Music')
+  for(const [label,verb] of [['+15','bonus'],['+30','bonus'],['Pause limit','pause'],['Resume limit','resume']])
+    await request(rule,label,verb,'fixture')
+  assert.equal(callbacks.size,19)
   await call('unlink')
   assert.equal((await call('poll')).removed,true)
   db.close()

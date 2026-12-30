@@ -17,6 +17,12 @@ Each active Telegram device polls approximately every 18 seconds while idle. Mon
 
 The database stores hashed device tokens, device nicknames, pairing state, Telegram owner IDs, monotonically increasing slot counters, rate counters, recent update IDs and short-lived pending commands. Replies pass through the Worker. Message content is held by Telegram. Unpair each device before uninstalling. When a phone is lost, use /unpair from the linked private chat. If Telegram access is lost, unlink on the phone. Stop sharing locally to stop polling immediately. Remove any orphaned listing from /kids if the phone was offline during unlink.
 
+## Visual reports
+
+The device menu offers Today, Top apps and Visits by app. /visits 2 uses the same app report and usage permission as /apps 2. It ranks the reported apps by visits. The sharing phone returns up to 24 apps. The first six rows have bars showing their share of the daily total. Minutes are rounded down on the phone, so the percentages are approximate. The average visit duration uses the daily minutes divided by all visits. The limits screen shows remaining minutes for each active rule.
+
+The Worker integration test exercises all 19 callback types with synthetic Telegram updates and a simulated phone. It verifies the generated map URL without sending location data to Google.
+
 ## Webhook recovery
 
 If Telegram cannot resolve the Worker hostname during registration, Connect-Bot.ps1 retries with a resolved IPv4 address while keeping the original HTTPS URL. Telegram then delivers to that specific address. If Cloudflare changes routing and the bot stops responding, check getWebhookInfo for delivery errors and repeat setup to refresh it. A successful /health response by itself only indicates that the Worker secrets exist.

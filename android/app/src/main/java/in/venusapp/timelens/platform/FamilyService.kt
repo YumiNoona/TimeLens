@@ -138,7 +138,7 @@ class FamilyService: Service(), LocationListener {
                 }catch(e:CancellationException){throw e}
                 catch(_:Exception) {
                     status("Offline or unable to sync · Retrying")
-                    failures=minOf(5,failures+1)
+                    failures=minOf(3,failures+1)
                     delay(3000L shl failures)
                 }
             }

@@ -1,3 +1,4 @@
+import {activity,allowance} from './analytics.js'
 // All state transitions are synchronous in one SQLite Durable Object.
 // No child activity, coordinates, names of apps or bot credentials are stored here.
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -21,9 +22,10 @@ const home=keyboard([button('📱 My devices','/kids'),button('🔗 Pair a phone
 const back=n=>[button('‹ Device menu','/device '+n),button('All devices','/kids')]
 const menu=n=>keyboard(
   [button('📊 Today','/today '+n),button('📱 Top apps','/apps '+n)],
+  [button('🔁 Visits by app','/visits '+n),button('📅 History','/dates '+n)],
   [button('📍 Map','/map '+n),button('🟢 Status','/status '+n)],
   [button('⏱ Time limits','/limits '+n),button('⏸ App breaks','/breaks '+n)],
-  [button('📅 History','/dates '+n),button('Switch device','/kids')])
+  [button('Switch device','/kids')])
 const reply=(text,keyboard)=>({text,keyboard})
 const actions={
   today:'Checking today’s screen time',apps:'Getting app usage',history:'Looking up the saved day',
@@ -41,14 +43,16 @@ function deviceAnswer(row,p,text){
       const m=line.match(/^(\d+) · (.+?) · /)
       if(m)rows.push([button('Adjust '+m[2].slice(0,34),'/rule '+n+' '+m[1])])
     }
-    text='⏱ Time limits\n'+lines.slice(1).join('\n')
+    text='⏱ Time limits\n\n'+lines.slice(1).map(allowance).join('\n\n')
   }
   if(p.verb==='map'){
     const url=text.match(/https:\/\/maps\.google\.com\/\?q=-?[\d.]+,-?[\d.]+$/)?.[0]
     if(url)rows.push([{text:'📍 Open Google Maps',url}])
   }
-  if(p.verb==='apps'||p.verb==='history'){
-    text=lines.map((line,i)=>i?'• '+line:line).join('\n')
+  if(['today','apps','history'].includes(p.verb)){
+    text=activity(text,p.view==='visits')
+    if(p.verb!=='history')rows.push([button('⏱ Time by app','/apps '+n),button('🔁 Visits by app','/visits '+n)])
+    rows.push([button('📅 History','/dates '+n)])
   }
   if(p.verb==='resume' && text.endsWith(' · regular schedule restored'))
     text='▶️ '+text.split(' · regular schedule restored')[0]+' is back on its regular schedule. Today’s pause or bonus has ended.'
@@ -132,12 +136,13 @@ export class Directory {
     this.clean(now)
     if(!this.one('INSERT OR IGNORE INTO seen VALUES(?,?) RETURNING id',update,now+600000))return
     if(!this.rate('chat:'+owner,30,now))return reply('Too many requests. Try again in a minute.')
-    const [verb,...args]=text.trim().split(/\s+/)
+    const [requested,...args]=text.trim().split(/\s+/)
+    const verb=requested==='/visits'?'/apps':requested
     if(verb==='/privacy')return reply(privacy,home)
     if(verb==='/start'||verb==='/help')return reply(help,home)
     if(verb==='/commands')return reply(`📖 Commands for device 1
 
-/today 1  •  /apps 1  •  /status 1
+/today 1  •  /apps 1  •  /visits 1  •  /status 1
 /history 1 YYYY-MM-DD
 /map 1  •  /where 1
 
@@ -185,6 +190,7 @@ Use the numbers from /kids and /limits.`,home)
       return reply('Disconnected. Use /kids to review devices.')
     }
     const command={id:crypto.randomUUID(),verb:verb.slice(1),until:now+90000}
+    if(requested==='/visits')command.view='visits'
     const num=(s,lo,hi)=>/^\d{1,4}$/.test(s||'') && Number(s)>=lo && Number(s)<=hi
     if(!verb.startsWith('/'))return reply(help)
     if(['/limit','/bonus','/pause','/resume'].includes(verb)){

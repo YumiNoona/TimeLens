@@ -63,8 +63,10 @@ internal data class Pin(val name:String,val position:Position,val color:Color,va
     val startX=floor(x-.5).toInt()
     val startY=floor(y-.5).toInt()
     val tiles=remember(z,startX,startY){mutableStateMapOf<Pair<Int,Int>,Bitmap>()}
+    var retry by remember(z,startX,startY){mutableIntStateOf(0)}
     var failed by remember(z,startX,startY){mutableStateOf(false)}
-    LaunchedEffect(z,startX,startY){
+    LaunchedEffect(z,startX,startY,retry){
+        failed=false
         withContext(Dispatchers.IO){
             runCatching { if(HttpResponseCache.getInstalled()==null)
                 HttpResponseCache.install(File(context.cacheDir,"tiles"),24L*1024*1024) }
@@ -72,10 +74,15 @@ internal data class Pin(val name:String,val position:Position,val color:Color,va
         for(dx in 0..1)for(dy in 0..1)launch {
             val ix=startX+dx
             val iy=startY+dy
-            if(iy !in 0 until n)return@launch
+            if(iy !in 0 until n || tiles.containsKey(ix to iy))return@launch
             try { tiles[ix to iy]=withContext(Dispatchers.IO){tile(z,Math.floorMod(ix,n),iy)} }
             catch(e:CancellationException){throw e}
-            catch(_:Exception){failed=true}
+            catch(_:Exception){
+                delay(3500)
+                try { tiles[ix to iy]=withContext(Dispatchers.IO){tile(z,Math.floorMod(ix,n),iy)} }
+                catch(e:CancellationException){throw e}
+                catch(_:Exception){failed=true}
+            }
         }
     }
     val wave=if(pins.any {it.live}) rememberInfiniteTransition(label="Live position").animateFloat(0f,1f,infiniteRepeatable(tween(1900,easing=LinearEasing)),label="Location pulse") else null
@@ -137,6 +144,6 @@ internal data class Pin(val name:String,val position:Position,val color:Color,va
             TextButton({zoom--},Modifier.width(44.dp),enabled=z>0){Text("−")}
             TextButton({zoom++},Modifier.width(44.dp),enabled=z<18){Text("+")}
         }
-        if(failed)Text("Map tiles unavailable · Positions may appear without streets",Modifier.padding(10.dp))
+        if(failed)TextButton({retry++},Modifier.fillMaxWidth()){Text("Some streets unavailable · Retry map") }
     }
 }

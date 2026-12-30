@@ -36,7 +36,7 @@ export class FamilyDirectory extends DurableObject {
       const text=callback?.data || msg.text
       if(typeof text!=='string'||text.length>160)return response({})
       if(callback){
-        if(!/^\/(?:(?:start|privacy|kids|commands)|(?:device|dates|breaks|apps|today|limits|where|status|map) \d+|rule \d+ \d+|(?:pause|resume) \d+ \d+|bonus \d+ \d+ (?:15|30)|lock \d+ (?:15|30)|unlock \d+)$/.test(text))return response({})
+        if(!/^\/(?:(?:start|privacy|kids|commands)|(?:device|dates|breaks|apps|visits|today|limits|where|status|map) \d+|rule \d+ \d+|(?:pause|resume) \d+ \d+|bonus \d+ \d+ (?:15|30)|lock \d+ (?:15|30)|unlock \d+)$/.test(text))return response({})
         const maxAge=/^\/(rule|bonus|pause|resume|lock|unlock) /.test(text)?300000:Infinity
         if(!msg.date || now-msg.date*1000>maxAge){
           await telegram(this.env,'answerCallbackQuery',{callback_query_id:callback.id,text:'This control expired. Open /kids for fresh controls.',show_alert:true})

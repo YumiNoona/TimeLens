@@ -252,11 +252,11 @@ internal fun SettingsScreen(
                         Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        listOf(7, 30, 90, 365).forEach { value ->
+                        listOf(7, 30, 90, 365, 501).forEach { value ->
                             FilterChip(
                                 prefs.retention == value,
                                 onClick = { model.edit { it.preferences.retention = value } },
-                                label = { Text("${value} days") },
+                                label = { Text(if(value==501)"500 days + today" else "${value} days") },
                             )
                         }
                     }

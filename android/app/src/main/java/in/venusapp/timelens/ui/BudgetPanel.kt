@@ -31,7 +31,7 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
     DisposableEffect(context) {
         val store = context.getSharedPreferences("family", 0)
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, name ->
-            if (name == null || name == "last") {
+            if (name == null || name == "last" || name == "telegramRevision") {
                 familyRevision++
                 model.refresh(force = true)
             }

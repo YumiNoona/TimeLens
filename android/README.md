@@ -1,11 +1,11 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.0.0 uses build code 80720 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.1.0 uses build code 80723 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 
 - Daily summaries, hourly activity, categories, goals and favorites.
-- Search/filter/sort for apps and selected-day history. One total per app with expandable visits; range reports include a year. No activity-calendar grid.
+- Search/filter/sort for apps and selected-day history. One total per app with expandable visits; range reports include a year and 500 days. No activity-calendar grid.
 - Comfort allowances over a rolling 24 hours and Strict app/site rules, bulk app rules, optional PIN and custom blocking banners.
 - Optional website observations through known address bars in supported browsers, including Chrome, Firefox, Edge, Brave, Samsung Internet, Vivaldi and DuckDuckGo.
 - Light/dark toggle, original or grayscale app icons, compact cards, clock/duration choices and configurable dashboard modules.
@@ -26,7 +26,7 @@ In **History**, select an end date and a range, or choose a custom start. Calend
 
 For reinstall recovery, choose **Settings → Storage & backup → Choose backup folder**. Use a private folder that persists outside the app. Backups are unencrypted and a cloud folder may sync. Android schedules copies roughly every six hours and may defer them. Use **Back up now** and check the timestamp before removal. This installation rotates its two latest files. Stopping backups or clearing history leaves external files in place.
 
-After reinstall, use **Restore history** with the newest TimeLens-history file and reselect a folder for future backups. Sessions, tap times, observed domains, blocks and focus sessions restore within retention (default 365 days). The snapshot does not include rules, PINs, credentials or permissions. Re-enable permissions separately. Data since the last successful save may be missing.
+After reinstall, use **Restore history** with the newest TimeLens-history file and reselect a folder for future backups. Sessions, tap times, observed domains, blocks and focus sessions restore within retention (default 500 full days plus today). The snapshot does not include rules, PINs, credentials or permissions. Re-enable permissions separately. Data since the last successful save may be missing.
 
 ## Google Drive and Excel
 
@@ -42,7 +42,7 @@ A reached budget remains exhausted for its window even if later usage measuremen
 
 ## App lock and daily reports
 
-- **Settings → App lock** protects the entire app with a separate 4–12 digit PIN on launch and return. Keep your PIN safe. There is no PIN recovery. Clearing app data removes local history.
+- **Settings → App lock** protects the entire app with a separate 4–12 digit PIN on launch and return. Keep your PIN safe. Set up one-time recovery with your current PIN, an email address and a unique passphrase. This works locally without sending email. Clearing app data removes local history.
 - **Settings → Daily reports** lets you choose Excel, HTML or JSON and grant access to a folder. Turn on **Save automatically** to start with today. Android schedules a save after the local day ends and catches up on retained days when it can. Use **Save yesterday’s report now** for an immediate copy.
 - Reports show recorded app and website sessions, hourly activity, blocks and completed focus sessions. Website time overlaps app time. Tracking gaps and disabled permissions can leave totals incomplete. The JSON restore flow restores app sessions only.
 - Pick a private folder. Reports stay readable outside the app and survive removal of the app or local history. A cloud storage provider may sync them. Disconnect the folder to stop scheduled saves and release access.
@@ -57,7 +57,7 @@ Backups contain daily app and website usage reports, not rules, preferences or P
 
 ## Install
 
-Use the signed APK from the [Android 4.0.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v4.0.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
+Use the signed APK from the [Android 4.1.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v4.1.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
 
 Website time overlaps browser app time. Hidden bars, unsupported versions and OEM restrictions can leave gaps; private tabs can be observed if their browser exposes an address bar. The app reads known address controls, not passwords, page contents, URL paths or queries. Optional click times and keyboard visibility estimates are described above. Android does not pair with the PC app.
 

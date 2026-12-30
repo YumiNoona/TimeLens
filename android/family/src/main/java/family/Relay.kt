@@ -32,29 +32,59 @@ object Relay {
         } finally { conn.disconnect() }
     }
 
-    @Synchronized fun begin(store:SharedPreferences, code:String) {
-        require(code.length==24 && Wire.decode(code).size==18)
+    @Synchronized fun begin(store:SharedPreferences, code:String=Wire.shortCode()) {
+        require(!store.contains("secret"))
         val pair=Wire.keys()
-        check(store.edit().putString("invite",code).putLong("until",System.currentTimeMillis()+600000)
-            .putString("public",Wire.encode(pair.public.encoded)).putString("private",Wire.encode(pair.private.encoded)).commit())
+        check(store.edit().putString("invite",code).putLong("until",System.currentTimeMillis()+Wire.lifetime)
+            .remove("candidate").putString("public",Wire.encode(pair.public.encoded))
+            .putString("private",Wire.encode(pair.private.encoded)).commit())
     }
 
-    fun pair(store:SharedPreferences,parent:Boolean) {
+    data class Proposal(val secret:String,val until:Long)
+    // Nothing identifying the child is sent until the numbers have been checked.
+    suspend fun propose(code:String):Proposal {
+        val room=Wire.rendezvous(code)
+        val keys=Wire.keys()
+        val local=Wire.encode(keys.public.encoded)
+        repeat(5){
+            val now=System.currentTimeMillis()
+            val reply=exchange(room,false,JSONObject().put("key",local).put("at",now))
+            if(reply!=null && reply.optLong("until")-System.currentTimeMillis() in 1..Wire.lifetime){
+                val secret=Wire.agree(room,Wire.encode(keys.private.encoded),reply.getString("key"))
+                // Wait for proof the parent received this specific child's public key.
+                val until=reply.getLong("until")
+                repeat(8){
+                    kotlinx.coroutines.delay(1250)
+                    check(System.currentTimeMillis()<until)
+                    val ready=exchange(secret,false,JSONObject().put("checking",true))
+                    if(ready?.optLong("ready")==until)return Proposal(secret,until)
+                }
+                error("No matching parent")
+            }
+            kotlinx.coroutines.delay(1600)
+        }
+        error("No active invitation")
+    }
+
+    fun poll(store:SharedPreferences) {
         val code=store.getString("invite",null) ?: return
-        val now=System.currentTimeMillis()
-        if(store.getLong("until",0)<now)return
+        val until=store.getLong("until",0)
+        if(until-System.currentTimeMillis() !in 1..Wire.lifetime)return
         val local=store.getString("public",null) ?: return
         val privateKey=store.getString("private",null) ?: return
-        val json=exchange(code,parent,JSONObject().put("key",local).put("at",now)) ?: return
-        if(json.optLong("at") !in now-600000..now+90000)return
-        val peer=json.getString("key")
-        require(peer!=local)
-        val secret=Wire.agree(code,privateKey,peer)
-        synchronized(this) {
-            if(store.getString("public",null)==local) {
-                check(store.edit().putString("secret",secret).remove("private").remove("public")
-                    .remove("until").remove("invite").commit())
-            }
+        val room=Wire.rendezvous(code)
+        val json=exchange(room,true,JSONObject().put("key",local).put("until",until)) ?: return
+        if(json.optLong("at") !in until-Wire.lifetime..until)return
+        val secret=Wire.agree(room,privateKey,json.getString("key"))
+        synchronized(this){
+            if(store.getString("public",null)==local && System.currentTimeMillis()<until)
+                store.edit().putString("candidate",secret).apply()
         }
+    }
+
+    @Synchronized fun accept(store:SharedPreferences,secret:String):Boolean {
+        if(store.getString("candidate",null)!=secret || store.getLong("until",0)<=System.currentTimeMillis())return false
+        return store.edit().putString("secret",secret).remove("private").remove("public")
+            .remove("until").remove("invite").remove("candidate").commit()
     }
 }

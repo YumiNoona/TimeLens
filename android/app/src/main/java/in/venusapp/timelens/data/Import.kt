@@ -49,7 +49,7 @@ object Import {
         val root = JSONObject(text)
         if (root.optString("schema") == "timelens.android.range.v1") {
             val days = root.getJSONArray("days")
-            require(days.length() <= 366) { "Too many days in this file." }
+            require(days.length() <= 501) { "Too many days in this file." }
             for (i in 0 until days.length()) readDay(days.getJSONObject(i))
         } else readDay(root)
         val rows = result.distinct().sortedBy { it.start }

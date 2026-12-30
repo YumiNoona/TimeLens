@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import family.Relay
+import family.Wire
 import kotlinx.coroutines.*
 import `in`.venusapp.timelens.platform.AppBlockService
 import `in`.venusapp.timelens.platform.FamilyService
@@ -20,8 +21,12 @@ import `in`.venusapp.timelens.platform.FamilyService
 internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     val c=LocalContext.current
     val store=remember { c.getSharedPreferences("family",0) }
+    val cloud=remember { `in`.venusapp.timelens.platform.CloudFamily(c.applicationContext) }
+    var telegram by remember {mutableStateOf(cloud.connected)}
+    var addJudge by remember {mutableStateOf(false)}
     var paired by remember { mutableStateOf(store.contains("secret")) }
     var active by remember { mutableStateOf(FamilyService.active) }
+    var allowLock by remember {mutableStateOf(store.getBoolean("allowLock",false))}
     var locate by remember { mutableStateOf(false) }
     var resume by remember { mutableStateOf(false) }
     var background by remember {mutableStateOf(FamilyService.background(c))}
@@ -37,6 +42,9 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     var status by remember { mutableStateOf("") }
     var result by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
+    var proposal by remember { mutableStateOf<Relay.Proposal?>(null) }
+    var checking by remember { mutableStateOf(false) }
+    var now by remember {mutableLongStateOf(System.currentTimeMillis())}
     val scope=rememberCoroutineScope()
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         locate=it[Manifest.permission.ACCESS_FINE_LOCATION]==true
@@ -44,8 +52,10 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     }
     LaunchedEffect(Unit) {
         while(true){
+            now=System.currentTimeMillis()
             active=FamilyService.active
             paired=store.contains("secret")
+            telegram=cloud.connected
             result=store.getString("result","").orEmpty()
             status=store.getString("status","").orEmpty()
             delay(1000)
@@ -54,6 +64,7 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
     fun stop(unpair:Boolean) {
         val secret=store.getString("secret",null)
         store.edit().remove("resume").remove("trail").commit()
+        family.Tracks.get(c).clear("self")
         c.stopService(Intent(c,FamilyService::class.java))
         locate=false
         if(unpair) {
@@ -66,24 +77,34 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
             runCatching { Relay.exchange(secret,false,null,clear=true) }
         }
     }
-    SettingsGroup("TimeJudge") {
-        Text(when {active -> status.ifBlank { "Connecting…" }; paired -> "Paired · Sharing off";else -> "Not paired"})
-        Text("A paired parent sees today’s app totals, top apps, visits and limits. They can adjust existing allowances directly.")
+    TelegramLink(cloud,now,active){ if(active)stop(false);telegram=cloud.connected;addJudge=false }
+    val ready=paired || telegram && !addJudge
+    SettingsGroup("Family sharing") {
+        Text(when {active -> status.ifBlank { "Connecting…" }; ready -> "Paired · Sharing off";else -> "Not paired"})
+        Text("A paired parent can see up to 500 days of usage totals, top apps and visits, plus current limits. They can adjust existing allowances directly.")
+        SettingSwitch("Allow family breaks","Pause apps for up to 2 hours. Calls and safety apps stay available.",allowLock) {
+            allowLock=it
+            val edit=store.edit().putBoolean("allowLock",it)
+            if(!it)edit.remove("familyLock")
+            edit.apply()
+            AppBlockService.changed(c)
+        }
         if(active) {
             Text(when {
                 !FamilyService.sharingLocation -> "Location off"
                 store.getBoolean("resume",false) -> "Location on until stopped · Resumes after reboot"
                 else -> "Location on until stopped · Restart manually after reboot"
             })
-            if(FamilyService.sharingLocation)Text("Your parent can see recent locations and receive place alerts.")
+            if(FamilyService.sharingLocation)Text("Your parent can see 500 days of locations and receive place alerts.")
             Button({stop(false)}, Modifier.fillMaxWidth()) { Text("Stop sharing") }
         } else {
-            if(!paired) {
-                Text("Enter the private pairing code from TimeJudge on the parent’s phone.")
-                OutlinedTextField(code,{code=it.filterNot(Char::isWhitespace).take(24)},label={Text("Pairing code")},
-                    visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
+            if(telegram && !paired)TextButton({addJudge=!addJudge}){Text(if(addJudge)"Use Telegram only" else "Also pair TimeJudge")}
+            if(!ready) {
+                Text("Enter the 5-character code from TimeJudge.")
+                OutlinedTextField(code,{code=it.uppercase().filter { ch -> ch in Wire.alphabet }.take(5)},label={Text("Pairing code")},
+                    enabled=!checking,singleLine=true,modifier=Modifier.fillMaxWidth())
             }
-            SettingSwitch("Share live location", "Until stopped · Includes recent history and place alerts",locate){
+            SettingSwitch("Share live location", "Until stopped · 500-day history and place alerts",locate){
                 if(it && c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)
                     permission.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
                 else locate=it
@@ -102,29 +123,56 @@ internal fun FamilySettings(model:AppModel, open:(SettingsPage)->Unit) {
             Text("Use the ongoing notification to stop sharing at any time.")
             Button({
                 if(!FamilyService.allowed(c))notice="Allow notifications first in Permissions."
-                else confirm=true
-            },enabled=(paired || code.length==24) && (!locate || !resume || background),modifier=Modifier.fillMaxWidth()){
-                Text(if(paired)"Start sharing" else "Pair and start sharing")
+                else if(ready)confirm=true else scope.launch {
+                    checking=true
+                    notice=""
+                    try {
+                        proposal=withContext(Dispatchers.IO){ Relay.propose(code) }
+                        confirm=true
+                    } catch(e:CancellationException){throw e}
+                    catch(_:Exception){notice="Code unavailable. Keep TimeJudge open and try a fresh code."}
+                    finally {checking=false}
+                }
+            },enabled=!checking && (ready || code.length==5) && (!locate || !resume || background),modifier=Modifier.fillMaxWidth()){
+                Text(if(ready)"Start sharing" else if(checking)"Connecting…" else "Check code")
             }
         }
-        if(result.isNotEmpty()) Text("Last change · $result")
-        if(notice.isNotEmpty()) Text(notice)
-        if(paired) TextButton({stop(true)}) { Text("Unpair TimeJudge") }
+
+        if(result.isNotEmpty()) {
+            Text("Last change · $result")
+        }
+        if(notice.isNotEmpty()) {
+            Text(notice)
+        }
+        if(paired) {
+            TextButton({stop(true)}) { Text("Unpair TimeJudge") }
+        }
         TextButton({open(SettingsPage.Access)}) { Text("Permissions") }
     }
-    if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("Share with TimeJudge?")},
-        text={Text("The paired parent can change your time limits and see your usage" +
-            (if(locate)" and precise location until stopped. TimeJudge can save up to 24 hours of locations and send place alerts" else "") +
-            (if(locate && resume)". Sharing resumes after reboot" else "") + ". Only pair with someone you trust. Stop from the sharing notification.")},
+    if(confirm) AlertDialog(onDismissRequest={confirm=false;proposal=null},title={Text(if(telegram && (paired || addJudge))"Share with both?" else if(telegram)"Share with Telegram?" else "Share with TimeJudge?")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            proposal?.let {
+                Text(Wire.matchNumber(it.secret),style=MaterialTheme.typography.headlineLarge)
+                Text(if(now>=it.until)"Expired. Get a new code." else "Continue only if TimeJudge shows the same number.")
+            }
+            Text("The paired parent can change your time limits and see your usage" +
+            (if(locate)" and precise location until stopped" else "") +
+            (if(locate && (paired || addJudge || !telegram))". TimeJudge can save up to 500 days of locations and send place alerts" else "") +
+            (if(locate && resume)". Sharing resumes after reboot" else "") + ". Only pair with someone you trust. Stop from the sharing notification.")}},
         confirmButton={ TextButton({
             confirm=false
             runCatching {
-                if(!paired)Relay.begin(store,code)
+                if(!ready){
+                    val verified=requireNotNull(proposal)
+                    check(System.currentTimeMillis()<verified.until)
+                    check(store.edit().putString("secret",verified.secret).remove("invite").remove("private").remove("public").commit())
+                    proposal=null
+                }
                 store.edit().putString("status","Connecting…").apply()
                 c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate).putExtra("resume",locate && resume))
                 code=""
                 notice=""
             }.onFailure { notice="Could not start sharing. Check the code and permissions." }
-        }){Text("Start sharing")} },
-        dismissButton={TextButton({confirm=false}){Text("Cancel")}})
+        },enabled=ready || (proposal?.until ?: 0)>now){Text(if(ready)"Start sharing" else "Numbers match · Share")} },
+        dismissButton={TextButton({confirm=false;proposal=null}){Text("Cancel")}})
 }

@@ -40,8 +40,8 @@ import org.json.JSONArray
     }
     val places=PlaceBook.all(s)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-        OutlinedButton({expanded=!expanded},Modifier.weight(1f)){Text("Places · ${places.size}")}
-        OutlinedButton({history=true},Modifier.weight(1f)){Text("History")}
+        OutlinedButton({expanded=!expanded},Modifier.weight(1f)){Text("Places (${places.size})")}
+        OutlinedButton({history=true},Modifier.weight(1f)){Text("Trips & stays")}
     }
     if(expanded){
         OutlinedCard(Modifier.fillMaxWidth()){
@@ -62,7 +62,7 @@ import org.json.JSONArray
                     val active=enabled && c.permitsAlerts() && PlaceService.running
                     Text(if(active)"Alerts on for all profiles" else "Alerts off",style=MaterialTheme.typography.labelLarge)
                     FilledTonalButton({if(active)c.monitor(false) else start()}){
-                        Text(if(active)"Stop all place alerts" else "Enable place alerts")
+                        Text(if(active)"Stop background updates" else "Enable place alerts")
                     }
                 }
                 if(error.isNotEmpty()){
@@ -73,31 +73,11 @@ import org.json.JSONArray
             }
         }
     }
-    if(history)AlertDialog(onDismissRequest={history=false},title={Text("Last 24 hours")},text={
-        val points=remember(s.getString("trail","[]"),now/60000){Trail.recent(s,now).reversed()}
-        val events=JSONArray(s.getString("events","[]"))
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-            for(i in events.length()-1 downTo 0){
-                val e=events.getJSONObject(i)
-                if(e.getLong("at")>=now-Trail.DAY)Text("${PlaceBook.stamp(e.getLong("at"))} · ${e.getString("event")}")
-            }
-            if(points.isEmpty())Text("No recent shared locations.")
-            else Text("Tap a point to view the map or save a place.",style=MaterialTheme.typography.bodySmall)
-            for(p in points){
-                HorizontalDivider()
-                TextButton({selected=p}){
-                    Column(Modifier.fillMaxWidth()) {
-                        Text("${PlaceBook.stamp(p.at)} · ±${p.accuracy} m")
-                        Text("%.5f, %.5f".format(java.util.Locale.US,p.lat,p.lon))
-                    }
-                }
-            }
-        }
-    },confirmButton={TextButton({history=false}){Text("Done")}},dismissButton={TextButton({clear=true}){Text("Clear history")}})
+    if(history)HistoryPanel(id,now,{history=false},{clear=true},{selected=it})
     if(clear)AlertDialog(onDismissRequest={clear=false},title={Text("Clear this profile’s history?")},
         text={Text("Saved places stay. Earlier samples will be ignored on this parent phone.")},
         confirmButton={TextButton({
-            synchronized(PlaceBook){s.edit().remove("trail").remove("events").putLong("clearBefore",now).putLong("through",now).apply()}
+            synchronized(PlaceBook){Tracks.get(c).clear(id);s.edit().remove("trail").remove("events").remove("lastFix").remove("fixTime").putLong("clearBefore",now).putLong("through",now).apply()}
             clear=false;history=false
         }){Text("Clear")}},dismissButton={TextButton({clear=false}){Text("Cancel")}})
     selected?.let { p ->

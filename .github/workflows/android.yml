@@ -3,9 +3,9 @@ on:
   workflow_call:
   push:
     branches: [master]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "family-cloud/**", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "family-cloud/**", ".github/workflows/android.yml"]
 permissions:
   contents: read
 jobs:
@@ -13,6 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Family bot and device isolation tests
+        run: node --test family-cloud/*.test.mjs
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

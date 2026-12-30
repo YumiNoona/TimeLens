@@ -22,6 +22,7 @@ import `in`.venusapp.timelens.data.UsageRepository
 class FamilyService: Service(), LocationListener {
     @Volatile private var closed=false
     private val state by lazy { getSharedPreferences("family",0) }
+    private val cloud by lazy {CloudFamily(applicationContext)}
     private val prefs by lazy { Preferences(this) }
     private val locations by lazy { getSystemService(LocationManager::class.java) }
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
@@ -30,6 +31,7 @@ class FamilyService: Service(), LocationListener {
     @Volatile private var fix:Location?=null
     private var receivedThrough=0L
     private var stats = JSONObject()
+    private var requestedDay:LocalDate?=null
     private var loaded=0L
     private var lastStatus=""
 
@@ -42,7 +44,7 @@ class FamilyService: Service(), LocationListener {
         fun background(c:Context) = c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION)==PackageManager.PERMISSION_GRANTED
         fun resume(c:Context) {
             val s=c.getSharedPreferences("family",0)
-            if (!s.getBoolean("resume",false) || !s.contains("secret") || !allowed(c) || !background(c)) return
+            if (!s.getBoolean("resume",false) || (!s.contains("secret") && !CloudFamily(c).connected) || !allowed(c) || !background(c)) return
             runCatching { c.startForegroundService(Intent(c,FamilyService::class.java).setAction("resume")) }
                 .onFailure { s.edit().putString("status","Open Family to resume sharing").apply() }
         }
@@ -65,8 +67,8 @@ class FamilyService: Service(), LocationListener {
         val stop=PendingIntent.getService(this,90,Intent(this,FamilyService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
         val open=PendingIntent.getActivity(this,91,Intent(this,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val note=Notification.Builder(this,CHANNEL).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(if(sharingLocation)"TimeJudge · Sharing location and usage" else "TimeJudge · Sharing usage and limits")
-            .setContentText("Paired parent can change time limits").setOngoing(true).setContentIntent(open)
+            .setContentTitle(if(sharingLocation)"TimeLens · Sharing location and usage" else "TimeLens · Family sharing on")
+            .setContentText(listOfNotNull(if(state.contains("secret"))"TimeJudge" else null,if(cloud.connected)"Telegram" else null).joinToString(" + ")).setOngoing(true).setContentIntent(open)
             .setDeleteIntent(stop).addAction(Notification.Action.Builder(null,"Stop sharing",stop).build()).build()
         val type=(if(Build.VERSION.SDK_INT>=34)ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0) or
             (if(sharingLocation)ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0)
@@ -75,14 +77,15 @@ class FamilyService: Service(), LocationListener {
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop") {
             state.edit().remove("resume").remove("trail").commit()
+            family.Tracks.get(this).clear("self")
             state.getString("secret",null)?.let { key ->
                 CoroutineScope(Dispatchers.IO).launch { runCatching { Relay.exchange(key,false,null,true) } }
             }
         }
         val resume = intent == null || intent.action == "resume"
-        val restart = resume && state.getBoolean("resume",false) && state.contains("secret") && background(this)
+        val restart = resume && state.getBoolean("resume",false) && (state.contains("secret") || cloud.connected) && background(this)
         if((intent?.action!="start" && !restart) || !allowed(this) ||
-            !(state.contains("secret") || state.contains("invite"))) {
+            (!state.contains("secret") && !cloud.connected)) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -105,6 +108,7 @@ class FamilyService: Service(), LocationListener {
         }
         state.edit().putBoolean("resume",persistent).apply()
         active=true
+        scope.launch { cloud.listen { fix } }
         scope.launch {
             var failures=0
             while(isActive && active) {
@@ -113,6 +117,7 @@ class FamilyService: Service(), LocationListener {
                     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)){
                     withContext(Dispatchers.Main) {
                         state.edit().remove("resume").remove("trail").apply()
+                        family.Tracks.get(this@FamilyService).clear("self")
                         sharingLocation=false
                         fix=null
                         locations.removeUpdates(this@FamilyService)
@@ -121,16 +126,13 @@ class FamilyService: Service(), LocationListener {
                 }
                 try {
                     val key=state.getString("secret",null)
-                    val wait=if(key==null){
-                        if(state.getLong("until",0)<System.currentTimeMillis()){
-                            status("Pairing expired. Use a new code.")
-                            stopSelf()
-                            break
-                        }
-                        status("Waiting for TimeJudge")
-                        Relay.pair(state,false)
-                        3000L
-                    }else sync(key)
+                    if(key==null){
+                        if(!cloud.connected){stopSelf();break}
+                        status("Telegram · "+cloud.store.getString("status","Connecting…"))
+                        delay(2000)
+                        continue
+                    }
+                    val wait=sync(key)
                     failures=0
                     delay(wait)
                 }catch(e:CancellationException){throw e}
@@ -153,6 +155,8 @@ class FamilyService: Service(), LocationListener {
         val now=System.currentTimeMillis()
         val data=JSONObject().put("at",now).put("session",session).put("ack",state.getLong("last",0))
             .put("result",state.getString("result","")).put("blocking",prefs.blocksEnabled)
+            .put("allowLock",state.getBoolean("allowLock",false))
+            .put("familyLock",state.getLong("familyLock",0))
             .put("service",AppBlockService.connected).put("location",sharingLocation)
         val point=fix
         if(sharingLocation && point!=null) {
@@ -161,7 +165,7 @@ class FamilyService: Service(), LocationListener {
                 .put("accuracy",point.accuracy.toInt()).put("at",now-age))
         }
         if(sharingLocation) {
-            val rows=Trail.record(state,data.optJSONObject("fix")?.let(Trail::point),now)
+            val rows=family.Tracks.get(this).outgoing(state,data.optJSONObject("fix")?.let(Trail::point),now,receivedThrough)
             val last=rows.optJSONArray(rows.length()-1)?.optLong(0) ?: 0L
             if(last>receivedThrough)data.put("trail",rows)
             data.put("history",true)
@@ -179,6 +183,14 @@ class FamilyService: Service(), LocationListener {
                 }
                 loaded=now
             }
+            if(repo.hasAccess()) requestedDay?.let { date ->
+                val report=repo.report(date,1)
+                val apps=JSONArray()
+                report.apps.take(12).forEach {
+                    apps.put(JSONObject().put("name",it.label.take(38)).put("ms",it.milliseconds).put("visits",it.sessions))
+                }
+                data.put("past",JSONObject().put("total",report.total).put("day",date.toString()).put("apps",apps))
+            }
             val budgets=prefs.effectiveBudgets.take(24)
             val original=prefs.budgets.associateBy { it.id }
             val usage=repo.budgetUsage(budgets,now)
@@ -192,11 +204,16 @@ class FamilyService: Service(), LocationListener {
         }
         if(closed || !active || state.getString("secret",null)!=key)return 30000
         // Keep limit control and the live fix available even for unusually long labels.
-        if(data.toString().toByteArray().size>17700)data.remove("trail")
+        data.optJSONArray("trail")?.let { rows ->
+            while(rows.length()>0 && data.toString().toByteArray().size>17700)rows.remove(rows.length()-1)
+        }
+        if(data.toString().toByteArray().size>17700)data.remove("past")
         val peer=Relay.exchange(key,false,data)
         if(closed || !active || state.getString("secret",null)!=key)return 30000
         val seen=peer?.optLong("at") ?: 0L
         val watching=seen in now-45000..now+90000
+        requestedDay=if(watching)runCatching { LocalDate.parse(peer?.optString("usageDay")) }.getOrNull()
+            ?.takeIf { it in LocalDate.now().minusDays(prefs.retention-1L)..LocalDate.now() } else null
         receivedThrough=if(watching) peer?.optLong("through") ?: 0 else 0
         if(watching)state.edit().putLong("seen",now).apply()
         status(if(watching)"Connected to TimeJudge" else "Sharing on · Waiting for TimeJudge")
@@ -216,6 +233,18 @@ class FamilyService: Service(), LocationListener {
             val edit=state.edit()
             val today=LocalDate.now()
             val result=when {
+                cmd.optString("mode")=="lock" && value==0 -> {
+                    edit.remove("familyLock")
+                    "Family break ended"
+                }
+                cmd.optString("mode")=="lock" && value in 1..120 -> {
+                    if(!state.getBoolean("allowLock",false) || !prefs.blocksEnabled || !AppBlockService.connected)
+                        "Enable family breaks, blocking and Accessibility first"
+                    else {
+                        edit.putLong("familyLock",System.currentTimeMillis()+value*60000L)
+                        "Family break · $value min"
+                    }
+                }
                 rule==null -> "Rule no longer exists"
                 cmd.optString("mode")=="limit" && value in 1..1440 -> {
                     prefs.budgets=rules.map { if(it.id==rule.id)it.copy(minutes=value,breakUntil=0) else it }
@@ -234,6 +263,8 @@ class FamilyService: Service(), LocationListener {
         }
     }
     override fun onDestroy() {
+        state.edit().remove("familyLock").apply()
+        AppBlockService.changed(this)
         closed=true
         active=false
         sharingLocation=false

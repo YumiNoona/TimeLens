@@ -173,7 +173,7 @@ class UsageRepository(private val context: Context, val preferences: Preferences
 
     /** Aggregate a long range on the I/O worker; keep only selected-day raw detail in the UI. */
     fun report(end: LocalDate, days: Int): HistoryReport {
-        require(days in 1..365)
+        require(days in 1..501)
         val rows = history(end, days)
         val apps = rows.groupBy { it.app }.map { (app, sessions) ->
             AppUsage(app, label(app), sessions.sumOf { it.milliseconds }, sessions.size,

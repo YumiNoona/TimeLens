@@ -17,10 +17,10 @@ class AnnualHistoryTest {
         raw.edit().clear().commit()
         val prefs = Preferences(context)
         val today = LocalDate.now()
-        val first = today.minusDays(364)
+        val first = today.minusDays(500)
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
-        val sessions = (0 until 365).flatMap { day ->
+        val sessions = (0 until 501).flatMap { day ->
             (0 until 24).mapNotNull { visit ->
                 val start = first.plusDays(day.toLong()).atStartOfDay(zone).toInstant().toEpochMilli() + visit*120_000
                 val end = minOf(start+60_000, now)
@@ -28,17 +28,17 @@ class AnnualHistoryTest {
             }
         }
         try {
-            assertEquals(365, prefs.retention)
+            assertEquals(501, prefs.retention)
             assertFalse(prefs.grayIcons)
             ActivityStore(context).use { it.restore(sessions) }
             UsageRepository(context, prefs).use { repo ->
-                val report = repo.report(today, 365)
-                assertEquals(365, report.daily.size)
+                val report = repo.report(today, 501)
+                assertEquals(501, report.daily.size)
                 assertEquals(sessions.sumOf { it.milliseconds }, report.total)
                 assertEquals(sessions.size, report.apps.single().sessions)
                 assertEquals(24, repo.history(first, 1).size)
                 prefs.retention = 30
-                val shorter = repo.report(today, 365)
+                val shorter = repo.report(today, 501)
                 assertTrue(shorter.total < report.total)
                 assertEquals(0L, shorter.daily.first().second)
                 assertTrue(repo.history(first, 1).isEmpty())

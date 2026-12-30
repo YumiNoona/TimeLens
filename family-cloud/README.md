@@ -1,0 +1,24 @@
+# TimeLens Family bot
+
+This Worker connects a Telegram private chat to one or more independently paired TimeLens installations. See [family setup](../android/FAMILY.md) for commands. TimeJudge does not host or authenticate the bot.
+
+## Operator setup
+
+Use the Cloudflare account that owns the existing timelens-family Worker. The Android client and setup script both expect the hostname in Connect-Bot.ps1. A different deployment needs its own hostname and bot name in both clients and setup.
+
+1. From this directory, run `node --test directory.test.mjs worker.test.mjs` with Node 24 or 25. Tests use an in-memory database and simulated Telegram requests.
+2. Check `npx --yes wrangler@4 whoami`, then deploy via `npx --yes wrangler@4 deploy`. Keep the existing SQLite migration and Durable Object name. Replacing the database disconnects all devices.
+3. Only for initial setup or token rotation, set the PowerShell environment variable TIMELENS_CLOUDFLARE_OWNER to the account email. From PowerShell 7 run `.\Connect-Bot.ps1` and enter the token locally. This writes TOKEN and HOOK to Worker secrets, replaces the bot webhook and installs commands. Never put these secrets in source control. If setup fails after updating secrets, run setup again so the webhook and Worker agree.
+4. Check /health. Ready means the two secrets are configured. Confirm that /start replies in a private chat and that /kids shows only that account's devices. Pair a test phone, request /today and unlink before using real data.
+
+## Operations
+
+Each active Telegram device polls approximately every 18 seconds while idle. Monitor Worker requests, Durable Object requests, storage and CPU in the Cloudflare dashboard. Free quotas are shared across the account. A single directory serializes state changes. Review capacity before rolling out to a large audience. If requests fail, the phone retries while sharing is active. Local limits continue offline. A timeout cannot prove a command failed, so check status before retrying.
+
+The database stores hashed device tokens, device nicknames, pairing state, Telegram owner IDs, monotonically increasing slot counters, rate counters, recent update IDs and short-lived pending commands. Replies pass through the Worker. Message content is held by Telegram. Unpair each device before uninstalling. When a phone is lost, use /unpair from the linked private chat. If Telegram access is lost, unlink on the phone. Stop sharing locally to stop polling immediately. Remove any orphaned listing from /kids if the phone was offline during unlink.
+
+## Webhook recovery
+
+If Telegram cannot resolve the Worker hostname during registration, Connect-Bot.ps1 retries with a resolved IPv4 address while keeping the original HTTPS URL. Telegram then delivers to that specific address. If Cloudflare changes routing and the bot stops responding, check getWebhookInfo for delivery errors and repeat setup to refresh it. A successful /health response by itself only indicates that the Worker secrets exist.
+
+The Worker uses manual redirect handling for Telegram API requests. A redirected response is a failed delivery and the Worker never forwards bot credentials to another host. Validate changes with a private test pairing. Verify the child actually replies, since the initial request acknowledgement comes from the Worker.

@@ -9,6 +9,10 @@ import javax.crypto.spec.PBEKeySpec
 object PinSecurity {
     fun hash(pin: String): String {
         require(pin.matches(Regex("[0-9]{4,12}")))
+        return hashSecret(pin)
+    }
+
+    internal fun hashSecret(pin:String):String {
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         return "${Base64.getEncoder().encodeToString(salt)}:${Base64.getEncoder().encodeToString(derive(pin, salt))}"
     }

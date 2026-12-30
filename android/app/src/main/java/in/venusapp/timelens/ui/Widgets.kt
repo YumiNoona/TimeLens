@@ -64,7 +64,7 @@ internal fun EmptyActivity() =
 @Composable
 internal fun DateSelector(date: LocalDate, onDate: (LocalDate) -> Unit) {
     val context = LocalContext.current
-    val earliest = LocalDate.now().minusDays(364)
+    val earliest = LocalDate.now().minusDays(500)
     Row(
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,

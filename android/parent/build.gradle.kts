@@ -10,8 +10,8 @@ android {
         applicationId = "com.veilafk.timelens.parent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40000
-        versionName = "4.0.0"
+        versionCode = 40100
+        versionName = "4.1.0"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")
     buildFeatures { compose = true }

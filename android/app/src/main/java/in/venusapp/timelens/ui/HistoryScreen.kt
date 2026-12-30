@@ -26,7 +26,7 @@ internal fun HistoryScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var showTaps by rememberSaveable { mutableStateOf(false) }
     val range = state.historyRange
-    val end = if (range == 365) LocalDate.now() else state.date
+    val end = if (range == 365 || range == 500) LocalDate.now() else state.date
     val report = state.report?.takeIf { it.end == end && it.days == range }
     val apps = report?.apps.orEmpty()
     val timelineOptions = rememberTimelineOptions()
@@ -81,12 +81,12 @@ internal fun HistoryScreen(
                     FilterChip(range == 1, { model.setHistoryRange(1) }, { Text("Day") })
                     TextButton(onClick = {
                         val date = state.date
-                        val start = maxOf(date.minusDays(range - 1L), LocalDate.now().minusDays(364))
+                        val start = maxOf(date.minusDays(range - 1L), LocalDate.now().minusDays(500))
                         android.app.DatePickerDialog(context, { _, y, m, d ->
                             model.setHistoryRange((date.toEpochDay() - LocalDate.of(y, m + 1, d).toEpochDay()).toInt() + 1)
                         }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
                             setTitle("Start date · ends $date")
-                            datePicker.minDate = LocalDate.now().minusDays(364).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            datePicker.minDate = LocalDate.now().minusDays(500).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                             datePicker.maxDate = date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                         }.show()
                     }) { Text("Custom start") }
@@ -147,8 +147,8 @@ internal fun HistoryScreen(
                         "Shorter retention is enabled",
                         "Only the last ${model.preferences.retention} days are retained. Deleted history cannot be recovered.",
                     )
-                    TextButton(onClick = { model.edit { it.preferences.retention = 365 } }) {
-                        Text("Keep one year of history")
+                    TextButton(onClick = { model.edit { it.preferences.retention = 501 } }) {
+                        Text("Keep 500 days plus today")
                     }
                 }
             }

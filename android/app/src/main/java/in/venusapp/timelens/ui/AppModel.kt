@@ -215,7 +215,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setHistoryRange(days: Int) {
-        if (days !in 1..365 || days == mutable.value.historyRange) return
+        if (days !in 1..501 || days == mutable.value.historyRange) return
         mutable.value = mutable.value.copy(historyRange = days)
         loadReport()
     }
@@ -232,7 +232,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
 
     private fun loadReport(force: Boolean = false) {
         val days = mutable.value.historyRange
-        val end = if (days == 365) LocalDate.now() else mutable.value.date
+        val end = if (days == 365 || days == 500) LocalDate.now() else mutable.value.date
         val cached = reportCache?.takeIf {
             !force &&
                 it.days == days &&
@@ -261,7 +261,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
                 reportCache = report
                 reportAt = android.os.SystemClock.elapsedRealtime()
                 val currentEnd =
-                    if (mutable.value.historyRange == 365) LocalDate.now() else mutable.value.date
+                    if (mutable.value.historyRange in listOf(365,500)) LocalDate.now() else mutable.value.date
                 if (mutable.value.historyRange == days && currentEnd == end)
                     mutable.value = mutable.value.copy(report = report, reportLoading = false)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {

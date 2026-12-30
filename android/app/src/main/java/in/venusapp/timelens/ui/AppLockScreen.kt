@@ -40,10 +40,56 @@ internal fun UnlockScreen(lock: AppLock, onUnlock: () -> Unit) {
                     Text("Enter your app PIN to view your activity.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     AppPinForm(lock, PinAction.Unlock, onUnlock)
+                    Recovery(lock,false)
                 }
             }
         }
     }
+}
+
+@Composable private fun Recovery(lock:AppLock,enroll:Boolean){
+    var show by remember {mutableStateOf(false)}
+    var note by remember {mutableStateOf("")}
+    TextButton({show=true}){
+        Text(if(!enroll)"Forgot PIN?" else if(lock.hasRecovery)"Change recovery details" else "Set up PIN recovery")
+    }
+    if(note.isNotEmpty())Text(note)
+    if(!show)return
+    var email by remember {mutableStateOf("")}
+    var pass by remember {mutableStateOf("")}
+    var pin by remember {mutableStateOf("")}
+    var again by remember {mutableStateOf("")}
+    var busy by remember {mutableStateOf(false)}
+    var error by remember {mutableStateOf("")}
+    val scope=rememberCoroutineScope()
+    val available=enroll || lock.hasRecovery
+    AlertDialog(onDismissRequest={if(!busy)show=false},properties=DialogProperties(securePolicy=SecureFlagPolicy.SecureOn),
+        title={Text(if(enroll)"Set recovery details" else "Reset app PIN")},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            if(!available)Text("Recovery was not set up on this phone. Your existing PIN is required.")
+            else {
+                Text(if(enroll)"Use a unique passphrase of 12+ characters. Saved only on this device. Never use your email account password."
+                    else "Use the recovery details saved on this phone. After resetting, set up recovery again.")
+                OutlinedTextField(email,{email=it.take(254)},singleLine=true,label={Text("Recovery email")})
+                OutlinedTextField(pass,{pass=it.take(128)},singleLine=true,label={Text("Recovery passphrase")},visualTransformation=PasswordVisualTransformation())
+                OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(12)},singleLine=true,label={Text(if(enroll)"Current PIN" else "New PIN")},visualTransformation=PasswordVisualTransformation())
+                OutlinedTextField(again,{again=it.take(128)},singleLine=true,label={Text(if(enroll)"Confirm passphrase" else "Confirm PIN")},visualTransformation=PasswordVisualTransformation())
+                if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+            }
+        }},dismissButton={TextButton({show=false},enabled=!busy){Text("Close")}},
+        confirmButton={if(available)TextButton({
+            busy=true
+            scope.launch {
+                val ok=withContext(Dispatchers.IO){runCatching {
+                    if(enroll)lock.enroll(pin,email,pass) else lock.recover(email,pass,pin)
+                }.getOrDefault(false)}
+                busy=false
+                if(ok){note=if(enroll)"Recovery saved" else "Enter your new PIN";show=false}
+                else error=if(lock.retryAt>System.currentTimeMillis())"Try again in one minute." else "Check your details."
+            }
+        },enabled=!busy && pass.length>=12 && email.contains('@') && pin.matches(Regex("[0-9]{4,12}")) && again==(if(enroll)pass else pin)){
+            Text(if(enroll)"Save" else "Reset PIN")
+        }})
 }
 
 private enum class PinAction(val title: String, val button: String) {
@@ -69,6 +115,7 @@ internal fun AppLockSettings() {
         if (enabled) OutlinedButton(onClick = { action = PinAction.Remove },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Turn off app lock") }
     }
+    if(enabled)Recovery(lock,true)
     action?.let { edit ->
         AlertDialog(
             properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
@@ -138,7 +185,7 @@ private fun AppPinForm(lock: AppLock, action: PinAction, done: () -> Unit) {
     }
     if (verify) Field(if (creating) "Current app PIN" else "App PIN", current, !creating) { current = it }
     if (creating) {
-        Text("4–12 digits · No PIN recovery.",
+        Text("4–12 digits · Set up recovery after unlocking.",
             style = MaterialTheme.typography.bodyMedium)
         Text("Separate from your blocking PIN. Exports stay readable.", style = MaterialTheme.typography.bodySmall)
         Field("New app PIN", pin, false) { pin = it }

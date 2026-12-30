@@ -63,9 +63,9 @@ class Preferences(context: Context) {
         }
 
     var retention: Int
-        get() = prefs.getInt("retention", 365)
+        get() = prefs.getInt("retention", 501)
         set(value) {
-            prefs.edit().putInt("retention", value.coerceIn(7, 365)).apply()
+            prefs.edit().putInt("retention", value.coerceIn(7, 501)).apply()
         }
 
     var budget: Int
@@ -428,7 +428,7 @@ class Preferences(context: Context) {
 
     fun pauseTracking(minutes: Int, now: Long = System.currentTimeMillis()) {
         val end = now + minutes * 60_000L
-        pausedSpans = (pausedSpans.filter { it.second > now - 366L * 86_400_000 } + (now to end))
+        pausedSpans = (pausedSpans.filter { it.second > now - 502L * 86_400_000 } + (now to end))
         pauseTrackingUntil = end
     }
 

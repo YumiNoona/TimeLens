@@ -329,6 +329,19 @@ class AppBlockService : AccessibilityService() {
                     return@launch
                 }
                 val local = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+                val family=getSharedPreferences("family",0)
+                val remaining=family.getLong("familyLock",0)-now
+                if (remaining in 1..7200000L && FamilyService.active && family.getBoolean("allowLock",false)
+                    && prefs.budgets.none { it.phone && it.enabled && !it.includes(app) }) {
+                    val strict=SharedBudget(id="familyLock",name="Family break")
+                    val opening=overlayTarget!="familyLock" || overlay==null
+                    showOverlay(app,"Family break · ${(remaining+59999)/60000} min left",prefs,"familyLock",strict)
+                    handler.postDelayed(recheck,minOf(remaining,60000L))
+                    if(opening)withContext(Dispatchers.IO){
+                        UsageRepository(applicationContext,prefs).use {it.recordBlock(app,"Family break")}
+                    }
+                    return@launch
+                }
                 val matching = prefs.effectiveBudgets.filter { it.enabled && it.includes(app) }
                 val active = matching.filter { it.window(local) != null }
                 if (active.isNotEmpty()) guarded = app to prefs

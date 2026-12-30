@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HistoryRangeSelector(days: Int, onChange: (Int) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val short = maxWidth < 340.dp || LocalDensity.current.fontScale > 1.2f
+        val short = maxWidth < 440.dp || LocalDensity.current.fontScale > 1.2f
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -30,7 +30,7 @@ internal fun HistoryRangeSelector(days: Int, onChange: (Int) -> Unit) {
                 Modifier.fillMaxWidth().padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                listOf(7, 30, 90, 365).forEach { value ->
+                listOf(7, 30, 90, 365, 500).forEach { value ->
                     val label = if (value == 365) "1 year" else "$value days"
                     Surface(
                         onClick = { onChange(value) },

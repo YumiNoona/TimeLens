@@ -23,12 +23,14 @@ internal fun Context.permitsAlerts():Boolean {
 internal fun Context.monitor(enabled:Boolean) {
     val intent=Intent(this,PlaceService::class.java)
     profiles().edit().putBoolean("alerts",enabled).commit()
+    if(!enabled)profiles().edit().remove("watchAll").apply()
     if(enabled)runCatching {startForegroundService(intent)}.onFailure { profiles().edit().putBoolean("alerts",false).apply() }
     else stopService(intent)
 }
 
 class PlaceBoot:BroadcastReceiver(){
     override fun onReceive(c:Context,i:Intent) {
+        if(i.action !in setOf(Intent.ACTION_BOOT_COMPLETED,Intent.ACTION_MY_PACKAGE_REPLACED))return
         if(c.profiles().getBoolean("alerts",false) && c.permitsAlerts())c.monitor(true)
     }
 }
@@ -47,6 +49,7 @@ internal object PlaceBook {
     fun message(s:SharedPreferences,at:Long,background:Boolean):JSONObject {
         val cmd=s.getString("pending",null)?.let(::JSONObject)
         return JSONObject().put("at",at).put("background",background)
+            .put("usageDay",s.getString("usageDay",null)?.takeIf { at-s.getLong("requested",0) in 0..120000 })
             .put("through",s.getLong("through",0))
             .put("change",cmd?.takeIf { at-it.optLong("at") in -60000..300000 })
     }
@@ -56,14 +59,23 @@ internal object PlaceBook {
             data.optLong("at")<=s.getLong("processed",0L))return
         val edit=s.edit().putLong("processed",data.getLong("at"))
         val cutoff=s.getLong("clearBefore",0L)
-        val old=Trail.recent(s,now)
-        val incoming=data.optJSONArray("trail")?.let {Trail.read(it,now)}.orEmpty()
-        val rows=(old+incoming).filter {it.at>cutoff}.distinctBy {it.at}.sortedBy {it.at}.takeLast(144)
-        if(incoming.isNotEmpty() || rows.size!=old.size){
-            edit.putString("trail",Trail.encode(rows).toString())
-                .putLong("through",maxOf(cutoff,rows.lastOrNull()?.at ?: 0))
+        val db=Tracks.get(c)
+        db.migrate(id,s,now)
+        data.optJSONObject("stats")?.let { db.saveUsage(id,it) }
+        data.optJSONObject("past")?.let {
+            db.saveUsage(id,it)
+            if(it.optString("day")==s.getString("usageDay",null))edit.remove("usageDay")
         }
+        val incoming=data.optJSONArray("trail")?.let {Trail.read(it,now)}.orEmpty().filter { it.at>cutoff }
+        db.save(id,incoming,now)
+        if(incoming.isNotEmpty())edit.putLong("through",maxOf(s.getLong("through",0),incoming.maxOf { it.at }))
         val point=data.optJSONObject("fix")?.let(Trail::point)
+        val previous=s.getLong("fixTime",0)
+        if(!data.optBoolean("location") || previous<now-Tracks.KEEP)
+            edit.remove("lastFix").remove("fixTime")
+        if(data.optBoolean("location") && point!=null && point.valid(now) &&
+            point.at>cutoff && point.at>=previous)
+            edit.putString("lastFix",data.getJSONObject("fix").toString()).putLong("fixTime",point.at)
         if(point==null || !data.optBoolean("history") || !point.valid(now) ||
             !c.profiles().getBoolean("alerts",false)) {
             edit.apply()
@@ -91,7 +103,7 @@ internal object PlaceBook {
                 c.getSystemService(NotificationManager::class.java).notify(id,("$event${point.at}").hashCode(),notification)
             }
         }
-        while(events.length()>60 || (events.length()>0 && events.getJSONObject(0).getLong("at")<now-Trail.DAY))events.remove(0)
+        while(events.length()>0 && events.getJSONObject(0).getLong("at")<now-Tracks.KEEP)events.remove(0)
         edit.putString("events",events.toString()).putString("places",JSONArray(places).toString()).apply()
     }
 }
@@ -101,7 +113,11 @@ class PlaceService:Service() {
     private var loop: Job?=null
     override fun onBind(intent:Intent?):IBinder?=null
     companion object {
-        @Volatile var running=false
+        @Volatile private var started=false
+        var running:Boolean
+            get()=started
+            set(value){started=value;uiRunning.value=value}
+        val uiRunning=androidx.compose.runtime.mutableStateOf(false)
         @Volatile var foreground=false
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -116,8 +132,8 @@ class PlaceService:Service() {
         val stop=PendingIntent.getService(this,40,Intent(this,PlaceService::class.java).setAction("stop"),PendingIntent.FLAG_IMMUTABLE)
         val open=PendingIntent.getActivity(this,41,Intent(this,ParentActivity::class.java),PendingIntent.FLAG_IMMUTABLE)
         val notice=Notification.Builder(this,MONITOR).setSmallIcon(family.parent.R.drawable.ic_family)
-            .setContentTitle("TimeJudge · Place alerts on").setContentText("Checking shared locations")
-            .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null,"Stop alerts",stop).build()).build()
+            .setContentTitle("TimeJudge · Family updates").setContentText("Checking shared locations")
+            .setContentIntent(open).setOngoing(true).addAction(Notification.Action.Builder(null,"Stop updates",stop).build()).build()
         startForeground(8130,notice,if(Build.VERSION.SDK_INT>=34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         running=true
         if(loop?.isActive!=true)loop=scope.launch {
@@ -127,7 +143,7 @@ class PlaceService:Service() {
                     for(id in profiles().getStringSet("children",emptySet()).orEmpty()){
                         val s=pair(id)
                         val key=s.getString("secret",null) ?: continue
-                        if(s.getString("places","[]")=="[]")continue
+                        if(!profiles().getBoolean("watchAll",false) && s.getString("places","[]")=="[]")continue
                         launch {
                             try {
                                 val data=Relay.exchange(key,true,PlaceBook.message(s,System.currentTimeMillis(),true))

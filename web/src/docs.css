@@ -18,3 +18,10 @@ details,.note,.tip,.warning,.example,.path-card,.mode-grid>div,.feature-grid>div
 summary{cursor:pointer;font-weight:700}.note,.tip{color:var(--blue)}.warning{color:var(--peach)}.docs-content img{max-width:100%}.docs-content footer{width:100%}
 @media(max-width:900px){.docs-shell{display:block;margin:30px auto;width:89%}.docs-sidebar{position:static;padding:0;max-height:none;overflow:visible}.docs-sidebar nav{display:none}.docs-sidebar nav.is-open{display:grid;max-height:50dvh;overflow:auto}.docs-sidebar nav a{min-height:44px}.contents-toggle{display:block;padding:12px 0}.docs-hero{padding:28px 0 46px}article{padding:42px 0}td,th{padding:12px}table{min-width:415px}article li{padding-left:0}article h3{font-size:22px}}
 @supports(animation-timeline:view()){ @media(prefers-reduced-motion:no-preference){article header,.policy h2{animation:enter linear both;animation-timeline:view();animation-range:entry 0% entry 95%}@keyframes enter{from{opacity:.4;transform:translateY(14px)}}}}
+
+@media(max-width:620px){
+  .table-scroll table:not(:has(tr>:nth-child(3))){min-width:0;table-layout:fixed}
+  .table-scroll table:not(:has(tr>:nth-child(3))) :is(th,td):first-child{width:39%}
+  .table-scroll table:not(:has(tr>:nth-child(3))) code{padding:0;font-size:13px}
+  .table-scroll table:not(:has(tr>:nth-child(3))) :is(th,td){font-size:14px;overflow-wrap:anywhere;padding:14px 10px}
+}

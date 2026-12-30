@@ -44,12 +44,12 @@ jobs:
       - name: Build production Windows and browser packages
         if: steps.release.outputs.android_only != 'true'
         shell: pwsh
-        run: ./scripts/publish.ps1 -Config Release -OutputDirectory .artifacts/release
+        run: ./scripts/publish.ps1 -Config Release
       - uses: actions/upload-artifact@v4
         if: steps.release.outputs.android_only != 'true'
         with:
           name: Windows-and-browser-release-packages
-          path: .artifacts/release/*
+          path: release/*
           if-no-files-found: error
 # Signed Android APK/AAB files are verified and uploaded by the release maintainer.
 # CI never attaches debug, preview or unsigned Android builds to a public release.

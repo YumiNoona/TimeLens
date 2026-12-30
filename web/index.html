@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#eff2df" />
-    <meta name="description" content="TimeLens shows where your time goes without sending your activity anywhere." />
+    <meta name="description" content="Understand daily screen time on Windows and Android. Keep activity local or choose optional backups and family sharing." />
     <meta property="og:title" content="TimeLens — Know your hours" />
     <meta property="og:description" content="Private, local activity tracking and blocking for Windows and Android." />
     <meta property="og:type" content="website" />
@@ -48,39 +48,12 @@
           </div>
 
           <div class="hero-object" aria-label="Preview of the TimeLens application">
-            <div class="object-label label-top">YOUR DAY / 14:32</div>
+            <div class="object-label label-top">WINDOWS / TODAY</div>
             <div class="object-label label-side">PRIVATE BY DEFAULT</div>
-            <div class="window" data-tilt>
-              <div class="window-bar">
-                <div class="window-brand"><span class="mini-mark"><i></i></span>TimeLens</div>
-                <div class="window-state"><i></i>tracking locally</div>
-              </div>
-              <div class="window-main">
-                <nav class="rail" aria-hidden="true"><b><i data-lucide="clock-3"></i></b><span class="on"><i data-lucide="layout-dashboard"></i></span><span><i data-lucide="calendar-days"></i></span><span><i data-lucide="chart-pie"></i></span><span><i data-lucide="globe-2"></i></span><span><i data-lucide="shield"></i></span></nav>
-                <div class="screen">
-                  <header class="screen-heading"><div><small>TUESDAY / AUG 13</small><strong>Good afternoon.</strong></div><span>Today</span></header>
-                  <div class="metrics">
-                    <div><small>ACTIVE</small><strong>4h 28m</strong><em>+ 38m</em></div>
-                    <div><small>FOCUS</small><strong>82</strong><em>deep day</em></div>
-                    <div><small>INPUT</small><strong>14.2k</strong><em>1,908 clicks</em></div>
-                  </div>
-                  <div class="screen-lower">
-                    <div class="apps-panel">
-                      <div class="panel-title"><b>TOP APPS</b><span>4h 28m</span></div>
-                      <div class="app-row"><b>Code</b><span><i style="--w:87%"></i></span><small>1h 42m</small></div>
-                      <div class="app-row"><b>Browser</b><span><i style="--w:64%"></i></span><small>1h 06m</small></div>
-                      <div class="app-row"><b>Design</b><span><i style="--w:43%"></i></span><small>44m</small></div>
-                      <div class="app-row"><b>Other</b><span><i style="--w:24%"></i></span><small>28m</small></div>
-                    </div>
-                    <div class="ring-panel">
-                      <div class="panel-title"><b>DAY MIX</b></div>
-                      <div class="ring"><span><small>FOCUS</small><strong>52%</strong></span></div>
-                      <div class="ring-meta"><i></i>Development <i></i>Browsing</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <a class="window" data-tilt href="/day.jpg" target="_blank" rel="noopener" aria-label="Open full-size sample dashboard in a new tab">
+              <img src="/day.jpg" width="1340" height="900" alt="TimeLens dashboard with 5 hours 15 minutes of activity, 15 minutes idle and a focus score of 90" fetchpriority="high">
+              <span>Sample activity <b>View full size <i data-lucide="maximize-2"></i></b></span>
+            </a>
             <div class="privacy-stamp"><span>LOCAL</span><b>FIRST</b></div>
           </div>
         </div>
@@ -105,9 +78,34 @@
       <section class="statement reveal">
         <div class="statement-copy">
           <p class="eyebrow">New on Android · 4.2.1</p>
-          <h2>TWO HOURS<br />OF PHONE TIME.<br /><em>THREE OF MUSIC.</em></h2>
-          <p class="support-copy">Give music its own allowance. Turn off the screen and only playback uses time. Set a warning before the last song and let TimeLens pause supported players at the limit. <a href="/docs#android-controls">Explore Android controls →</a></p>
+          <h2>Two hours<br>of phone time.<br><em>Three of music.</em></h2>
         </div>
+        <figure class="phone-pair" aria-label="Example activity and limits on Android">
+          <div class="handsets">
+            <div class="phone lens">
+              <div class="phone-status">14:32 <i data-lucide="battery-full"></i></div>
+              <div class="app-title"><img src="/icon.png" width="24" height="24" alt="">TimeLens</div>
+              <h3>Today</h3>
+              <div class="phone-total"><small>Screen time</small><b>2h 00m</b>
+                <div class="hours" aria-hidden="true"><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:4"></i><i style="--minutes:6"></i><i style="--minutes:25"></i><i style="--minutes:12"></i><i style="--minutes:8"></i><i style="--minutes:15"></i><i style="--minutes:30"></i><i style="--minutes:10"></i><i style="--minutes:10"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i><i style="--minutes:0"></i></div>
+                <div class="scale"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+              </div>
+              <h4>Most used</h4>
+              <div class="use"><i data-lucide="headphones"></i>Music<b>1h 10m</b></div>
+              <div class="use"><i data-lucide="book-open"></i>Reading<b>32m</b></div>
+              <div class="use"><i data-lucide="message-circle"></i>Messages<b>18m</b></div>
+            </div>
+            <div class="phone judge">
+              <div class="phone-status">14:32 <i data-lucide="battery-full"></i></div>
+              <div class="app-title"><img src="/icon.png" width="24" height="24" alt="">TimeJudge</div>
+              <h3>Limits</h3>
+              <div class="who"><span>M</span>Mia’s phone</div>
+              <div class="rule"><div><i data-lucide="smartphone"></i>Whole phone</div><b>Limit reached</b><progress max="120" value="120" aria-label="Phone allowance used"></progress><small>2h of 2h used</small></div>
+              <div class="rule"><div><i data-lucide="headphones"></i>Music</div><b>1h left</b><progress max="180" value="120" aria-label="Music allowance used"></progress><small>2h of 3h used</small></div>
+            </div>
+          </div>
+          <figcaption>Sample day · Music includes 50 min of background playback</figcaption>
+        </figure>
       </section>
 
       <section class="privacy-section reveal">

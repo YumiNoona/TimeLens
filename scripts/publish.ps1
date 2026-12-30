@@ -9,7 +9,7 @@ param(
     [switch]$SkipDashboard,
     [switch]$SkipInstaller,
     [switch]$Launch,
-    [string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) '.artifacts/release')
+    [string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'release')
 )
 
 $ErrorActionPreference = "Stop"
@@ -20,10 +20,11 @@ $publishDir = "$trayAppDir\bin\$Config\net10.0\win-x64\publish"
 $exePath = "$publishDir\TimeLens.TrayApp.exe"
 $output = [IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Path $output -Force | Out-Null
-$rootExePath = Join-Path $output 'TimeLens.exe'
+$variantSuffix = if ($Config -eq 'Release') { '' } else { '-Debug' }
+$rootExePath = Join-Path $output "TimeLens$variantSuffix.exe"
 $installerScript = "$root\installer\TimeLens.iss"
 $installerOutput = "$root\installer\output\TimeLens-Setup.exe"
-$rootInstallerPath = Join-Path $output 'TimeLens-Setup.exe'
+$rootInstallerPath = Join-Path $output "TimeLens-Setup$variantSuffix.exe"
 $chromeExtensionPath = Join-Path $output 'TimeLens-Chrome-Extension.zip'
 $firefoxExtensionPath = Join-Path $output 'TimeLens-Firefox-Extension.zip'
 
@@ -148,6 +149,11 @@ if (-not $SkipInstaller) {
     & $innoCompiler "/DAppVersion=$appVersion" "/DAppSource=$rootExePath" $installerScript
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup exited with code $LASTEXITCODE" }
     Copy-Item -Force $installerOutput $rootInstallerPath
+    $standard = Join-Path $root 'release'
+    if ($output.TrimEnd('\','/') -ne $standard) {
+        New-Item -ItemType Directory -Path $standard -Force | Out-Null
+        Copy-Item -LiteralPath $rootInstallerPath -Destination $standard -Force
+    }
     & $ok "TimeLens-Setup.exe ready"
 } else {
     Write-Host "  Skipping installer build (--SkipInstaller)" -ForegroundColor DarkGray
@@ -164,11 +170,11 @@ $checksums | Set-Content -Encoding ascii (Join-Path $output 'SHA256SUMS.txt')
 & $header "=== Build summary ==="
 $exeItem = Get-Item $exePath -ErrorAction SilentlyContinue
 $exeSizeMB = if ($exeItem) { [math]::Round($exeItem.Length / 1MB, 1) } else { 0 }
-Write-Host "  Exe:         $exePath" -ForegroundColor White
+Write-Host "  Exe:         $rootExePath" -ForegroundColor White
 Write-Host "  Exe size:    ${exeSizeMB} MB" -ForegroundColor White
 Write-Host "  Packaging:   Single self-contained executable" -ForegroundColor White
 Write-Host "  Config:      $Config" -ForegroundColor White
-Write-Host "  Output:      $publishDir" -ForegroundColor White
+Write-Host "  Output:      $output" -ForegroundColor White
 Write-Host "  Firefox:     $firefoxExtensionPath" -ForegroundColor White
 if (-not $SkipInstaller) {
     $installerItem = Get-Item $rootInstallerPath -ErrorAction SilentlyContinue

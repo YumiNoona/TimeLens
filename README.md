@@ -8,7 +8,7 @@
 
 Private activity insights for your computer and phone. Understand your habits, see your day clearly, and make room for focused work—without an account or a cloud activity store.
 
-[**Explore TimeLens**](https://timelens.venusapp.in) · [**Downloads**](https://github.com/YumiNoona/TimeLens/releases) · [**Firefox extension**](https://addons.mozilla.org/en-US/firefox/addon/timelens-tracker/) · [**Documentation**](https://timelens.venusapp.in/docs)
+[**Explore TimeLens**](https://timelens.venusapp.in) · [**Downloads**](https://timelens.venusapp.in/#downloads) · [**Firefox extension**](https://addons.mozilla.org/en-US/firefox/addon/timelens-tracker/) · [**Documentation**](https://timelens.venusapp.in/docs)
 
 </div>
 
@@ -77,3 +77,9 @@ Blocking is a personal focus aid. Personal-phone removal protection adds a confi
 ---
 
 <p align="center">Built with 💙 by <a href="https://venusapp.in/">Veil</a></p>
+
+## Local builds
+
+Run `.\scripts\publish.ps1` from PowerShell for Windows. The root `release/` directory holds TimeLens.exe and TimeLens-Setup.exe. Android assemblies also stage their APKs there. See the [Android build notes](android/README.md#local-outputs-and-android-testing) for signing and emulator setup. No upload is required.
+
+Keep the tracked `tests/` folder. It contains the Windows regression projects, block probe and JavaScript tests used by publishing and CI. Generated bin, obj and node_modules directories can be recreated.

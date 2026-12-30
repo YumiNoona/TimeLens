@@ -29,3 +29,13 @@ test('website links, identity and product download choices',()=>{
     for(const match of html.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(match[1]),match[1])
   }
 })
+
+test('homepage shows a full dashboard and two matching sample phone views',()=>{
+  const home=read('web/index.html')
+  assert.ok(home.includes('href="/day.jpg"'))
+  assert.ok(read('web/public/day.jpg').length>10000)
+  assert.equal((home.match(/class="phone (lens|judge)"/g)||[]).length,2)
+  const minutes=[...home.matchAll(/--minutes:(\d+)/g)].reduce((n,m)=>n+Number(m[1]),0)
+  assert.equal(minutes,120)
+  assert.doesNotMatch(home,/Give music its own allowance|Explore Android controls/)
+})

@@ -1,14 +1,14 @@
 import './style.css';
 import {
-  BookOpen, CalendarDays, ChartPie, Clock3, Copy, createIcons,
-  Database, Download, Globe2, Heart, HeartHandshake, Keyboard, LayoutDashboard,
+  BatteryFull, BookOpen, Headphones, Maximize2, MessageCircle, Smartphone, Copy, createIcons,
+  Database, Download, Heart, HeartHandshake, Keyboard,
   MonitorDot, Puzzle, Shield, X
 } from 'lucide';
 
 createIcons({
   icons: {
-    BookOpen, CalendarDays, ChartPie, Clock3, Copy, Database,
-    Download, Globe2, Heart, HeartHandshake, Keyboard, LayoutDashboard,
+    BatteryFull, BookOpen, Headphones, Maximize2, MessageCircle, Smartphone, Copy, Database,
+    Download, Heart, HeartHandshake, Keyboard,
     MonitorDot, Puzzle, Shield, X
   }
 });

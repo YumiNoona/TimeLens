@@ -62,4 +62,12 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <Target Name="StagePublishedExe" AfterTargets="Publish" Condition="Exists('$(PublishDir)TimeLens.TrayApp.exe')">
+    <PropertyGroup>
+      <LocalRelease>$(MSBuildProjectDirectory)\..\..\release</LocalRelease>
+      <LocalVariant Condition="'$(Configuration)' != 'Release'">-$(Configuration)</LocalVariant>
+    </PropertyGroup>
+    <MakeDir Directories="$(LocalRelease)" />
+    <Copy SourceFiles="$(PublishDir)TimeLens.TrayApp.exe" DestinationFiles="$(LocalRelease)\TimeLens$(LocalVariant).exe" />
+  </Target>
 </Project>

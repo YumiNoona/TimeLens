@@ -13,3 +13,6 @@
 **/obj/
 **/node_modules/
 **/dist/
+
+/release/
+/.artifacts/

@@ -6,7 +6,7 @@ This Worker connects a Telegram private chat to one or more independently paired
 
 Use the Cloudflare account that owns the existing timelens-family Worker. The Android client and setup script both expect the hostname in Connect-Bot.ps1. A different deployment needs its own hostname and bot name in both clients and setup.
 
-1. From this directory, run `node --test directory.test.mjs worker.test.mjs` with Node 24 or 25. Tests use an in-memory database and simulated Telegram requests.
+1. From this directory, run `node --test *.test.mjs` with Node 24 or 25. Tests use an in-memory database and simulated Telegram requests.
 2. Check `npx --yes wrangler@4 whoami`, then deploy via `npx --yes wrangler@4 deploy`. Keep the existing SQLite migration and Durable Object name. Replacing the database disconnects all devices.
 3. Only for initial setup or token rotation, set the PowerShell environment variable TIMELENS_CLOUDFLARE_OWNER to the account email. From PowerShell 7 run `.\Connect-Bot.ps1` and enter the token locally. This writes TOKEN and HOOK to Worker secrets, replaces the bot webhook and installs commands. Never put these secrets in source control. If setup fails after updating secrets, run setup again so the webhook and Worker agree.
 4. Check /health. Ready means the two secrets are configured. Confirm that /start replies in a private chat and that /kids shows only that account's devices. Pair a test phone, request /today and unlink before using real data.
@@ -21,7 +21,9 @@ The database stores hashed device tokens, device nicknames, pairing state, Teleg
 
 The device menu offers Today, Top apps and Visits by app. /visits 2 uses the same app report and usage permission as /apps 2. It ranks the reported apps by visits. The sharing phone returns up to 24 apps. The first six rows have bars showing their share of the daily total. Minutes are rounded down on the phone, so the percentages are approximate. The average visit duration uses the daily minutes divided by all visits. The limits screen shows remaining minutes for each active rule.
 
-The Worker integration test exercises all 19 callback types with synthetic Telegram updates and a simulated phone. It verifies the generated map URL without sending location data to Google.
+The Worker integration test exercises all 21 callback types with synthetic Telegram updates and a simulated phone. It verifies the generated map URL without sending location data to Google.
+
+A private /phone DEVICE MINUTES request creates a Normal daily whole-phone limit only if the linked phone grants control and has no existing whole-phone rule. Durable Object alarms update pending Telegram messages at expiry. A timeout means the result is unknown. Check status before retrying.
 
 ## Webhook recovery
 

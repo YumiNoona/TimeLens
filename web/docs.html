@@ -125,6 +125,7 @@
 
         <article id="install" data-search="windows setup portable exe installer startup first launch">
           <header><span>02</span><div><p>Start here</p><h2>Install Windows and find the dashboard</h2><a class="permalink" href="#install" aria-label="Link to Install Windows and find the dashboard">Link to section ↗</a></div></header>
+<p>The dashboard preview on the <a href="/">homepage</a> uses sample activity. Select the image to open it at full size. After installation, use Today to compare your own active time, idle time and focus score. Input totals depend on the collection settings.</p>
 <ol class="steps">
             <li><span>1</span><div><b>Download TimeLens Setup</b><p>The installer includes the complete self-contained desktop app; no separate runtime is required.</p></div></li>
             <li><span>2</span><div><b>Choose your preferences</b><p>Select the installation folder, startup behavior, and optional desktop shortcut before installing.</p></div></li>
@@ -348,6 +349,12 @@ location.reload();</code></pre>
 
         <article id="android-controls" data-search="android comfort strict rolling 24h settings goals favorites history banner pin export grayscale seconds dashboard">
           <header><span>24</span><div><p>Android reference</p><h2>Android features and configuration</h2><a class="permalink" href="#android-controls" aria-label="Link to Android features and configuration">Link to section ↗</a></div></header>
+<h3>Try the two-hour phone and three-hour music example</h3>
+<ol><li>In Block → Shared time limits, create a daily Whole phone rule for 120 minutes. Leave the music player out of the phone exceptions so its foreground use counts.</li>
+<li>Add an App group containing your music player. Give it 180 minutes. Turn on Continue after phone limit and Background playback, then allow notification access for playback detection.</li>
+<li>In the homepage example, Music is on screen for 70 minutes, Reading for 32 and Messages for 18. Together they use all 120 phone minutes. Another 50 minutes of music with the screen off brings music to 120 minutes, leaving 60 minutes for that group.</li>
+<li>Check the remaining time under Block or in TimeJudge → Limits. An app running in the foreground while playing counts once toward its group. Playback controls depend on the player.</li></ol>
+<h3>Find the right view</h3><p>TimeLens → Today shows recorded screen time. TimeJudge → Usage lets a paired parent select a date and switch between time and visits. In TimeJudge → Manage, preview and pin the Family map or Screen time shortcut. Each opens behind the device lock. For a countdown on the measured phone, open TimeLens → Settings → Preview home screen widgets → Add time left.</p>
 <h3>Family sharing with TimeJudge</h3>
 <p>TimeJudge can request a saved day from the last 500 days. For Telegram alone, open Family → Link Telegram on each child device. Name it, create a code and send /pair followed by the code to <a href="https://t.me/TimeLensFamilyBot">@TimeLensFamilyBot</a> within three minutes. Enter the six digits in TimeLens, choose permissions, confirm and start sharing. Send /kids to pick a device, then tap Today, Map, App breaks or Time limits. The phone answers automatically. In TimeJudge, use Manage → Background updates for all devices. A pulsing pin means a recent fix. A hollow pin means Last known. Tap Trips &amp; stays for a dated route. Only the sharing phone needs to stay online. Enable family breaks separately for temporary app pauses. See <a href="/privacy">Telegram privacy</a>.</p>
 <p>Install <a href="/api/download?platform=android">TimeLens</a> on each child’s phone and <a href="/api/download?platform=parent">TimeJudge</a> on the parent phone. Set a screen lock on the parent phone. In TimeJudge add a profile and type its private code into TimeLens → Settings → Family. Use a different five-character code per phone within three minutes. Confirm that the numbers match before sharing. Both apps must be online.</p>

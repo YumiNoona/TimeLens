@@ -57,7 +57,7 @@ Backups contain daily app and website usage reports, not rules, preferences or P
 
 ## Install
 
-Use the signed APK from the [Android 4.1.0 release](https://github.com/YumiNoona/TimeLens/releases/tag/v4.1.0). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
+Use the signed APK from the [Android downloads page](https://timelens.venusapp.in/#downloads). The signed AAB is for Play Console upload and is not directly installable. Usage access enables app reports and Comfort measurement. Blocking additionally needs the optional Accessibility service after its disclosure; sideloaded APKs may require Android App info → Allow restricted settings. Website address-bar access is a separate opt-in in Block → Web.
 
 Website time overlaps browser app time. Hidden bars, unsupported versions and OEM restrictions can leave gaps; private tabs can be observed if their browser exposes an address bar. The app reads known address controls, not passwords, page contents, URL paths or queries. Optional click times and keyboard visibility estimates are described above. Android does not pair with the PC app.
 
@@ -73,7 +73,7 @@ Use JDK 17+, SDK platform 36 and Build Tools 35.0.0. From this directory:
 
 Set the untracked signing.properties fields storeFile, storePassword, keyAlias and keyPassword for a signed release. Keep the keystore and credentials outside Git. APKs are optimized and non-debuggable; the AAB is signed with the same identity. Without local signing, CI builds unsigned validation artifacts and does not publish them as installable releases.
 
-Run :app:connectedDebugAndroidTest only on a dedicated test emulator: tests modify their test installation's data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80720 uses the production package `com.veilafk.timelens` and the local TimeLens release key. The December GitHub APK uses another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
+Use the Android_Emulator AVD in a temporary read-only session for :app:connectedDebugAndroidTest. These tests modify the debug installation’s data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80725 uses the production package `com.veilafk.timelens` and the local TimeLens release key. Some older builds use another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
 
 ### Phone time, calls and home widgets
 
@@ -90,3 +90,9 @@ Long-press empty space on the home screen to add a widget. On Fast Home select t
 ## Store distribution
 
 Only sign the output of **:play:bundleRelease** for Play. TimeLens Personal uses com.veilafk.timelens.personal and cannot update the full direct APK. Its source set includes only a local activity report and shared launcher resources. No network, family monitoring, location, accessibility, call log, admin, advertising or third-party analytics services are included. The separate application ID requires its own Play listing and matching upload key registration. Review the final merged manifest, usage-access disclosure, store listing, audience, content rating, Data safety and public policy URL with each submission. Run Play pre-launch tests. Store acceptance is determined by Google.
+
+## Local outputs and Android testing
+
+From the android folder, run `.\gradlew.bat :app:assembleRelease :parent:assembleRelease`. Android Gradle builds stage APKs in the repository root’s release folder. Both apps read the same optional signing.properties file, with a relative storeFile resolved from android/app. An unsigned validation file has an -unsigned suffix and does not replace the last signed APK. The separate Personal Play bundle remains in play/build/outputs/bundle/release.
+
+For this workstation, use Android_Emulator, backed by TimeLensFast.avd. Launch a disposable session with `emulator -avd Android_Emulator -read-only -no-snapshot -gpu host`. Use the SDK emulator executable if it is outside PATH. Choose the serial from adb devices, then use `adb -s SERIAL install -r ..\release\TimeLens-Android.apk` or the corresponding TimeJudge.apk. Close the temporary instance when done. Do not wipe the AVD.

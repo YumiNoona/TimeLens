@@ -44,7 +44,7 @@
   let theme = $state('default');
   let timelineGrouped = $state(true);
   let autoStart = $state(false);
-  let retentionDays = $state(90);
+  let retentionDays = $state(730);
   let dbSizeBytes = $state(0);
   let showTitles = $state(false);
   let breakReminder = $state(false);
@@ -138,7 +138,7 @@
       theme = s.theme ?? 'default';
       timelineGrouped = s.timelineGrouped ?? true;
       autoStart = s.autoStart ?? false;
-      retentionDays = s.retentionDays ?? 90;
+      retentionDays = s.retentionDays ?? 730;
       showTitles = s.showTitles ?? false;
       breakReminder = s.breakReminder ?? false;
       breakInterval = s.breakIntervalMinutes ?? 50;

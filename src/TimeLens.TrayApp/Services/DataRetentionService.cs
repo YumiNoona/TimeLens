@@ -6,7 +6,7 @@ public static class DataRetentionService
 {
     public static int Purge(string dbPath, int retentionDays)
     {
-        if (retentionDays is < 1 or > 3650) retentionDays = 90;
+        if (retentionDays is < 1 or > 3650) retentionDays = 730;
         var cutoffUtc = DateTime.UtcNow.AddDays(-retentionDays);
         var cutoff = cutoffUtc.ToString("o");
         var localDate = cutoffUtc.ToLocalTime().ToString("yyyy-MM-dd");

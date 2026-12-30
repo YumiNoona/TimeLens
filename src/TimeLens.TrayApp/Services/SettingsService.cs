@@ -43,7 +43,7 @@ public sealed class SettingsService
             Theme = ReadChoice(dict, "theme", "default", "default", "terminal", "copper", "arctic", "moss", "crimson", "gold", "ember", "rose", "clay", "sunset", "paper"),
             TimelineGrouped = dict.GetValueOrDefault("timeline_grouped", "true") == "true",
             AutoStart = dict.GetValueOrDefault("auto_start", "false") == "true",
-            RetentionDays = int.TryParse(dict.GetValueOrDefault("retention_days", "90"), out var rd) && rd is >= 1 and <= 3650 ? rd : 90,
+            RetentionDays = int.TryParse(dict.GetValueOrDefault("retention_days", "730"), out var rd) && rd is >= 1 and <= 3650 ? rd : 730,
             ShowTitles = dict.GetValueOrDefault("show_titles", "false") == "true",
             BreakReminder = dict.GetValueOrDefault("break_reminder", "false") == "true",
             BreakIntervalMinutes = ReadInt(dict, "break_interval_minutes", 50, 5, 240),

@@ -46,7 +46,7 @@ public record AppSettings
     public bool AutoStart { get; init; } = false;
 
     [JsonPropertyName("retentionDays")]
-    public int RetentionDays { get; init; } = 90;
+    public int RetentionDays { get; init; } = 730;
 
     [JsonPropertyName("showTitles")]
     public bool ShowTitles { get; init; } = false;

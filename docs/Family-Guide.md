@@ -1,5 +1,5 @@
 # TimeLens family handbook
-**Android 4.1.0**  ·  [Downloads](https://github.com/YumiNoona/TimeLens/releases/tag/v4.1.0)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
+**Android 4.2.0**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
 ## Start here
 
@@ -55,6 +55,8 @@ On the supervised phone, open **Settings → Blocking protection → Stop limits
 - **Calls.** In Block → Set call limit, choose daily minutes. Save full allowed numbers with country codes. Use phone limit too applies both caps. Android call screening and redirection can restrict new calls while retaining the existing dialer. Ending eligible active calls at the cap requires TimeLens as the default Phone app. Emergency calls remain available. Internet calls and inaccurate caller ID can escape these controls. Daily reports → Include calls adds masked rows to new reports.
 - **Family break.** Enable Allow family breaks locally, blocking and Accessibility. A break pauses eligible apps for 1–120 minutes. It leaves calls and protected controls available. Ending a break does not cancel the daily rule.
 
+**Widget previews.** Open Settings in TimeLens or Manage in TimeJudge. Tap Preview home screen widgets and select Add. Confirm placement in your launcher. TimeJudge shortcuts open the map or usage behind the device lock. TimeLens previews use sample numbers.
+
 ## 4. Read the live map
 
 **Map** shows all paired phones. Initials and colors match each profile. A filled pulsing marker means the report is recent and the fix passed freshness checks. A hollow marker means **Last known**. The age is the age of the position, and ± metres is the reported accuracy. No pin means no usable point has arrived, the saved point was cleared, or sharing was reported off. A network failure cannot tell you whether someone moved.
@@ -72,6 +74,7 @@ Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent
 | Send | What happens |
 |---|---|
 | `/today 2` or `/apps 2` | Total screen time or app usage and visits |
+| `/visits 2` | Rank the reported apps by visits. Use Time by app to switch back. |
 | `/history 2 2026-12-29` | Saved usage for that local date |
 | `/map 2` or `/where 2` | A fresh map link or coordinates when allowed |
 | `/status 2` | Check blocking and break status |

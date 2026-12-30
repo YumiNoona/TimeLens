@@ -11,12 +11,13 @@ if (signingFile.exists()) signingFile.inputStream().use { releaseSigning.load(it
 android {
     namespace = "in.venusapp.timelens"
     compileSdk = 36
+    sourceSets["main"].res.srcDir("../brand/res")
     defaultConfig {
         applicationId = "com.veilafk.timelens"
         minSdk = 29
         targetSdk = 36
-        versionCode = 80723
-        versionName = "4.1.0"
+        versionCode = 80724
+        versionName = "4.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")

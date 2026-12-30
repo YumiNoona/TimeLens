@@ -7,7 +7,6 @@
   import ShieldCheck from '@lucide/svelte/icons/shield-check';
   import Tags from '@lucide/svelte/icons/tags';
   import Settings2 from '@lucide/svelte/icons/settings-2';
-  import Clock3 from '@lucide/svelte/icons/clock-3';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
 
   let { active = 'today', onselect }: { active?: string; onselect?: (id: string) => void } = $props();
@@ -35,7 +34,7 @@
 
 <nav class="rail" aria-label="Main navigation">
   <div class="rail-logo">
-    <Clock3 size={25} strokeWidth={2.2} aria-hidden="true" />
+    <img src="/icon.png" width="32" height="32" alt="TimeLens" />
   </div>
 
   {#each items as item}
@@ -96,17 +95,14 @@
     width: 48px;
     height: 48px;
     border-radius: 12px;
-    background: var(--md-primary);
+    background: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
     margin-bottom: 16px;
   }
 
-  .rail-logo :global(svg) {
-    color: #1a2400;
-    font-size: 26px;
-  }
+
 
   .rail-item {
     display: flex;

@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "TimeLensAndroid"
-include(":app", ":parent")
+include(":app", ":parent", ":play")

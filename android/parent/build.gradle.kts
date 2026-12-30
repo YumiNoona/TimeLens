@@ -6,12 +6,13 @@ plugins {
 android {
     namespace = "family.parent"
     compileSdk = 36
+    sourceSets["main"].res.srcDir("../brand/res")
     defaultConfig {
         applicationId = "com.veilafk.timelens.parent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40100
-        versionName = "4.1.0"
+        versionCode = 40200
+        versionName = "4.2.0"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")
     buildFeatures { compose = true }

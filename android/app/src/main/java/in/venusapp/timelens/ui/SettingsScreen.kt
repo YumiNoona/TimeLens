@@ -51,7 +51,7 @@ internal fun SettingsScreen(
 
     Column(verticalArrangement = Arrangement.spacedBy(if (page == null) 12.dp else 18.dp)) {
         when (page) {
-            null -> SettingsMenu(openPage)
+            null -> { WidgetShelf(); SettingsMenu(openPage) }
             SettingsPage.Lock -> AppLockSettings()
             SettingsPage.Reports -> {
                 CallReportSettings()

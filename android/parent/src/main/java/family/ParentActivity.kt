@@ -92,17 +92,15 @@ class ParentActivity:ComponentActivity(){
         super.onCreate(savedInstanceState)
         getSharedPreferences("private_bot",0).edit().clear().apply()
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightStatusBars=true
+        androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightStatusBars=false
         setContent {
-            MaterialTheme(shapes=Shapes(medium=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),large=androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),colorScheme=lightColorScheme(primary=Ink,
-                surface=Paper,background=Paper,surfaceContainerLow=Color.White,outlineVariant=Color(0xffd8e5e1),secondaryContainer=Mint,onSecondaryContainer=Ink,
-                primaryContainer=Color(0xffc5f1de),onPrimaryContainer=Color(0xff082f27))) {
+            MaterialTheme(shapes=Shapes(medium=androidx.compose.foundation.shape.RoundedCornerShape(20.dp),large=androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),colorScheme=judgeScheme) {
                 Surface(Modifier.fillMaxSize()) {
-                    if(unlocked) Home() else Column(Modifier.safeDrawingPadding().padding(28.dp),
+                    if(unlocked) Home() else Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).widthIn(max=520.dp).padding(28.dp),
                         verticalArrangement=Arrangement.spacedBy(18.dp,androidx.compose.ui.Alignment.CenterVertically)){
-                        BrandMark(72)
+                        IntroDial()
                         Text("TimeJudge",style=MaterialTheme.typography.displaySmall,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text("Use your phone’s screen lock to view family activity and manage limits.")
+                        Text("Unlock to see your family map, activity and limits.", color=Muted)
                         Button({
                             val prompt=getSystemService(KeyguardManager::class.java)
                                 .createConfirmDeviceCredentialIntent("TimeJudge","Unlock family controls")
@@ -125,7 +123,7 @@ class ParentActivity:ComponentActivity(){
             if(store.getBoolean("alerts",false) && permitsAlerts() && !PlaceService.running) monitor(true)
             onDispose { PlaceService.foreground=false }
         }
-        var section by remember {mutableIntStateOf(0)}
+        var section by remember {mutableIntStateOf(if(profiles.isNotEmpty() && intent.getIntExtra("section",0)==2)2 else 0)}
         var add by remember {mutableStateOf(false)}
         var label by remember {mutableStateOf("")}
         var now by remember {mutableLongStateOf(System.currentTimeMillis())}
@@ -177,12 +175,16 @@ class ParentActivity:ComponentActivity(){
         }
         val scroll=rememberScrollState()
         LaunchedEffect(section,selected){ scroll.scrollTo(0) }
-        Scaffold(Modifier.safeDrawingPadding().imePadding(),containerColor=Paper,
+        val connected=selected?.let { reports.containsKey(it) || device(it).contains("secret") }==true
+        val rail=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=720 && connected
+        Row(Modifier.safeDrawingPadding().imePadding()){
+        if(rail) JudgeTabs(section,true){section=it}
+        Scaffold(Modifier.weight(1f),containerColor=Paper,
             contentWindowInsets=WindowInsets(0,0,0,0),bottomBar={
-                if(selected?.let { reports.containsKey(it) || device(it).contains("secret") }==true)
+                if(connected && !rail)
                     JudgeTabs(section){section=it}
             }){ padding ->
-        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(18.dp),
+        Column(Modifier.padding(padding).fillMaxSize().wrapContentWidth().widthIn(max=760.dp).fillMaxWidth().verticalScroll(scroll).padding(20.dp).sectionEntrance(section,selected),
             verticalArrangement=Arrangement.spacedBy(14.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
                 horizontalArrangement=Arrangement.spacedBy(10.dp)){
@@ -192,6 +194,7 @@ class ParentActivity:ComponentActivity(){
             }
             if(profiles.isEmpty()){
                 Welcome {add=true}
+                WidgetShelf()
                 TelegramButton()
             }else ProfileStrip(profiles,selected,reports,now,{store.getString(it,"").orEmpty()}){selected=it}
             selected?.let { id -> key(id) {
@@ -204,6 +207,7 @@ class ParentActivity:ComponentActivity(){
                     PlacePanel(id,report,now)
                 }
                 if(paired && section==3){
+                    WidgetShelf()
                     Text("Connections",style=MaterialTheme.typography.headlineSmall)
                     TelegramButton()
                     BackgroundUpdates()
@@ -216,13 +220,13 @@ class ParentActivity:ComponentActivity(){
                         if(seconds==0L && pair.getLong("until",0)<=System.currentTimeMillis() && !pair.contains("secret"))
                             pair.edit().remove("private").remove("public").remove("candidate").remove("invite").apply()
                     }
-                    Card(colors=CardDefaults.cardColors(containerColor=Color(0xff123c38))){
+                    Card(colors=CardDefaults.cardColors(containerColor=Color(0xff292e45))){
                         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                             Text(if(candidate==null)"Pair "+store.getString(id,"") else "Check both phones",color=Color.White,style=MaterialTheme.typography.titleLarge)
                             if(seconds>0 && pair.getString("invite","")?.length==5){
                                 Text(candidate?.let(Wire::matchNumber) ?: pair.getString("invite","").orEmpty(),
-                                    color=Color(0xffa4f4db),style=MaterialTheme.typography.displayMedium.copy(letterSpacing=4.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
-                                LinearProgressIndicator(progress={seconds/180f},modifier=Modifier.fillMaxWidth(),color=Color(0xffa4f4db))
+                                    color=Color(0xffc5d2ff),style=MaterialTheme.typography.displayMedium.copy(letterSpacing=4.sp,fontFamily=androidx.compose.ui.text.font.FontFamily.Monospace))
+                                LinearProgressIndicator(progress={seconds/180f},modifier=Modifier.fillMaxWidth(),color=Color(0xffc5d2ff))
                                 Text("Expires in %d:%02d".format(seconds/60,seconds%60),color=Color.White)
                                 Text(if(candidate==null)"Enter this code in TimeLens → Settings → Family. Keep this screen open."
                                     else "If the numbers match, tap Share on the child’s phone.",color=Color.White)
@@ -281,6 +285,7 @@ class ParentActivity:ComponentActivity(){
             }}
         }
         }
+        }
         if(add)AlertDialog(onDismissRequest={add=false},title={Text("New child profile")},
             text={OutlinedTextField(label,{label=it.take(24)},label={Text("Nickname")},singleLine=true)},
             confirmButton={TextButton({
@@ -328,7 +333,13 @@ class ParentActivity:ComponentActivity(){
                         used<0 -> "Outside schedule or usage unavailable"
                         else -> "${time(used)} used · $cap min allowed"
                     })
-                    if(used>=0)LinearProgressIndicator(progress={ (used/(cap*60000f)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth())
+                    if(used>=0 && cap>0){
+                        val fraction by androidx.compose.animation.core.animateFloatAsState(
+                            (used/(cap*60000f)).coerceIn(0f,1f),label="Time used")
+                        LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(9.dp),
+                            color=if(fraction>=.9f)Color(0xffffb999) else Ink)
+                        Text(time((cap*60000L-used).coerceAtLeast(0))+" left",color=Mint)
+                    }
                 }
             }
         }

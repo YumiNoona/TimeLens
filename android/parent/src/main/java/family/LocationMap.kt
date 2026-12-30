@@ -35,7 +35,7 @@ private fun tile(z:Int,x:Int,y:Int):Bitmap {
     return conn.getInputStream().use { requireNotNull(BitmapFactory.decodeStream(it)) }
 }
 
-internal val pinColors=listOf(Color(0xff006b59),Color(0xffb13e16),Color(0xff5553b5),Color(0xffa32761))
+internal val pinColors=listOf(Color(0xff425bc3),Color(0xffaf4428),Color(0xff5553b5),Color(0xffa32761))
 internal data class Pin(val name:String,val position:Position,val color:Color,val live:Boolean=false,val id:String="")
 
 @Composable internal fun LocationMap(lat:Double,lon:Double) =
@@ -86,7 +86,7 @@ internal data class Pin(val name:String,val position:Position,val color:Color,va
         }
     }
     val wave=if(pins.any {it.live}) rememberInfiniteTransition(label="Live position").animateFloat(0f,1f,infiniteRepeatable(tween(1900,easing=LinearEasing)),label="Location pulse") else null
-    Card(colors=CardDefaults.cardColors(containerColor=Color(0xffe1eeec))) {
+    Card(colors=CardDefaults.cardColors(containerColor=Panel)) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(1f).clipToBounds().pointerInput(x,y,z){
             detectTapGestures { tap ->
                 val u=(x+tap.x/size.width-.5)/n

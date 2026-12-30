@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.1.0 uses build code 80723 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.2.0 uses build code 80724 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 
@@ -68,7 +68,7 @@ Standard personal-phone removal protection adds an administrator confirmation st
 Use JDK 17+, SDK platform 36 and Build Tools 35.0.0. From this directory:
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :app:bundleRelease
+.\gradlew.bat :app:testDebugUnitTest :app:lintRelease :app:assembleRelease :parent:assembleRelease :play:bundleRelease :play:lintRelease
 ```
 
 Set the untracked signing.properties fields storeFile, storePassword, keyAlias and keyPassword for a signed release. Keep the keystore and credentials outside Git. APKs are optimized and non-debuggable; the AAB is signed with the same identity. Without local signing, CI builds unsigned validation artifacts and does not publish them as installable releases.
@@ -86,3 +86,7 @@ Keep your current Android dialer by selecting TimeLens for caller ID and spam sc
 Enable Settings → Daily reports → Include calls to include masked call rows in new Excel, JSON and HTML reports, including connected cloud reports. Full numbers are excluded. Report files are readable by anyone with access to the destination. Prior reports are not rewritten.
 
 Long-press empty space on the home screen to add a widget. On Fast Home select the same widget again to remove it. Other launchers use the Android widget picker.
+
+## Store distribution
+
+Only sign the output of **:play:bundleRelease** for Play. TimeLens Personal uses com.veilafk.timelens.personal and cannot update the full direct APK. Its source set includes only a local activity report and shared launcher resources. No network, family monitoring, location, accessibility, call log, admin, advertising or third-party analytics services are included. The separate application ID requires its own Play listing and matching upload key registration. Review the final merged manifest, usage-access disclosure, store listing, audience, content rating, Data safety and public policy URL with each submission. Run Play pre-launch tests. Store acceptance is determined by Google.

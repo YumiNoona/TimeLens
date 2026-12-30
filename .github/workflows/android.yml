@@ -31,12 +31,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and validate release APK and App Bundle
         working-directory: android
-        run: bash gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebugAndroidTest :app:assembleRelease :app:bundleRelease :parent:assembleRelease :parent:lintRelease --console=plain
+        run: bash gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleDebugAndroidTest :app:assembleRelease :play:bundleRelease :play:lintRelease :parent:assembleRelease :parent:lintRelease --console=plain
       - uses: actions/upload-artifact@v4
         with:
           name: Android-unsigned-validation-only
           path: |
             android/app/build/outputs/apk/release/*unsigned.apk
-            android/app/build/outputs/bundle/release/*.aab
+            android/play/build/outputs/bundle/release/*.aab
             android/parent/build/outputs/apk/release/*unsigned.apk
           if-no-files-found: error

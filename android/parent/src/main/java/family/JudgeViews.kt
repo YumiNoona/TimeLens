@@ -22,26 +22,23 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import org.json.JSONObject
 
-internal val Ink=Color(0xff103e39)
-internal val Paper=Color(0xfff3f6f3)
-internal val Mint=Color(0xffcdf5e3)
-private val Muted=Color(0xff536c67)
+internal val Ink=Color(0xffb7c7ff)
+internal val Paper=Color(0xff1e1f26)
+internal val Panel=Color(0xff121318)
+internal val Mint=Color(0xffd2dcff)
+internal val Muted=Color(0xffbfc1cf)
+internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252),
+    surface=Paper,background=Paper,surfaceContainer=Panel,surfaceContainerLow=Panel,
+    surfaceContainerHighest=Color(0xff292b37),onSurface=Color(0xfff1f1fa),onSurfaceVariant=Muted,
+    secondaryContainer=Color(0xff353c58),onSecondaryContainer=Mint,
+    primaryContainer=Color(0xff303854),onPrimaryContainer=Mint,outlineVariant=Color(0xff444654))
 
 @Composable internal fun BrandMark(dp:Int){
-    Canvas(Modifier.size(dp.dp).background(Ink,CircleShape).padding((dp/5).dp)){
-        val r=size.minDimension/2
-        drawCircle(Mint,r*.88f,style=Stroke(r*.14f))
-        drawLine(Color.White,center,center+Offset(0f,-r*.5f),r*.15f,StrokeCap.Round)
-        drawLine(Color.White,center,center+Offset(r*.35f,r*.22f),r*.15f,StrokeCap.Round)
-        drawCircle(Color(0xffffbf75),r*.24f,center+Offset(r*.65f,-r*.65f))
-    }
+    Image(androidx.compose.ui.res.painterResource(family.parent.R.drawable.ic_launcher_foreground),null,Modifier.size(dp.dp))
 }
 
-@Composable internal fun JudgeTabs(selected:Int,choose:(Int)->Unit){
-    NavigationBar(containerColor=Color.White,windowInsets=WindowInsets(0,0,0,0)){
-        listOf("Map","Limits","Usage","Manage").forEachIndexed { i,label ->
-            NavigationBarItem(selected==i,{choose(i)},label={Text(label)},icon={
-                Canvas(Modifier.size(24.dp)){
+@Composable private fun TabIcon(i:Int,selected:Int){
+    Canvas(Modifier.size(24.dp)){
                     val c=if(i==selected)Ink else Muted
                     val d=size.width/24
                     val line=Stroke(d*2)
@@ -56,24 +53,35 @@ private val Muted=Color(0xff536c67)
                         }
                     }
                 }
-            })
+}
+
+@Composable internal fun JudgeTabs(selected:Int,rail:Boolean=false,choose:(Int)->Unit){
+    val labels=listOf("Map","Limits","Usage","Manage")
+    if(rail) NavigationRail(containerColor=Panel,windowInsets=WindowInsets(0,0,0,0)){
+        Spacer(Modifier.height(24.dp))
+        labels.forEachIndexed { i,label ->
+            NavigationRailItem(selected==i,{choose(i)},label={Text(label)},icon={TabIcon(i,selected)})
+        }
+    } else NavigationBar(containerColor=Panel,windowInsets=WindowInsets(0,0,0,0)){
+        labels.forEachIndexed { i,label ->
+            NavigationBarItem(selected==i,{choose(i)},label={Text(label)},icon={TabIcon(i,selected)})
         }
     }
 }
 
 @Composable internal fun Welcome(add:()->Unit){
-    Spacer(Modifier.height(20.dp))
-    Surface(shape=RoundedCornerShape(28.dp),color=Ink,contentColor=Color.White){
+    IntroDial()
+    Surface(shape=RoundedCornerShape(28.dp),color=Panel,contentColor=Color.White){
         Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-            Text("YOUR FAMILY",color=Mint,letterSpacing=2.sp,style=MaterialTheme.typography.labelMedium)
-            Text("Find each other.\nPlan screen time.",fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold)
+            Text("YOUR FAMILY",color=Ink,letterSpacing=2.sp,style=MaterialTheme.typography.labelMedium)
+            Text("Connect a phone",fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold)
             listOf("Give the phone a nickname","Enter its code in TimeLens → Family","Match the numbers on both phones").forEachIndexed { i,t ->
                 Row(verticalAlignment=Alignment.CenterVertically){
-                    Box(Modifier.size(28.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center){Text((i+1).toString(),color=Ink)}
+                    Box(Modifier.size(28.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center){Text((i+1).toString(),color=Panel)}
                     Text(t,Modifier.padding(start=12.dp),style=MaterialTheme.typography.bodyMedium)
                 }
             }
-            FilledTonalButton(add,Modifier.fillMaxWidth()){Text("Add first child")}
+            FilledTonalButton(add,Modifier.fillMaxWidth()){Text("Pair a phone")}
         }
     }
 }
@@ -90,7 +98,7 @@ private val Muted=Color(0xff536c67)
             val active=selected==id
             val data=reports[id]
             val total=data?.optJSONObject("stats")?.optLong("total",-1) ?: -1
-            Surface({choose(id)},shape=RoundedCornerShape(18.dp),color=if(active)Ink else Color.White,
+            Surface({choose(id)},shape=RoundedCornerShape(18.dp),color=androidx.compose.animation.animateColorAsState(if(active)Color(0xff343e60) else Panel,label="Phone selection").value,
                 contentColor=if(active)Color.White else Ink){
                 Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){
                     Avatar(name(id),pinColors[i%pinColors.size])
@@ -135,7 +143,7 @@ private val Muted=Color(0xff536c67)
     }
     if(pins.isNotEmpty())FamilyMap(pins)
     else SummaryBanner("Location","No shared points","Enable location in TimeLens → Family")
-    Surface(color=Color.White,shape=RoundedCornerShape(20.dp)){
+    Surface(color=Panel,shape=RoundedCornerShape(20.dp)){
         Column{
             ids.forEachIndexed { i,id ->
                 val pin=pins.find { it.id==id }
@@ -151,7 +159,7 @@ private val Muted=Color(0xff536c67)
                             else -> "Waiting for location"
                         },style=MaterialTheme.typography.bodySmall,color=Muted)
                     }
-                    if(pin!=null)Text(if(pin.live)"● Live" else "○ Last known",color=if(pin.live)Ink else Color(0xff945300),style=MaterialTheme.typography.labelLarge)
+                    if(pin!=null)Text(if(pin.live)"● Live" else "○ Last known",color=if(pin.live)Ink else Color(0xffffbf81),style=MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -166,7 +174,7 @@ private val Muted=Color(0xff536c67)
 }
 
 @Composable internal fun SummaryBanner(label:String,value:String,detail:String){
-    Surface(color=Ink,contentColor=Color.White,shape=RoundedCornerShape(22.dp)){
+    Surface(color=Panel,contentColor=Color.White,shape=RoundedCornerShape(22.dp)){
         Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             Text(label.uppercase(),letterSpacing=1.5.sp,style=MaterialTheme.typography.labelSmall,color=Mint)
             Text(value,fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.SemiBold)

@@ -2,14 +2,14 @@ import './style.css';
 import {
   BookOpen, CalendarDays, ChartPie, Clock3, Copy, createIcons,
   Database, Download, Globe2, Heart, HeartHandshake, Keyboard, LayoutDashboard,
-  MonitorDot, Puzzle, Shield, X
+  MonitorDot, Headphones, Puzzle, Shield, X
 } from 'lucide';
 
 createIcons({
   icons: {
     BookOpen, CalendarDays, ChartPie, Clock3, Copy, Database,
     Download, Globe2, Heart, HeartHandshake, Keyboard, LayoutDashboard,
-    MonitorDot, Puzzle, Shield, X
+    MonitorDot, Headphones, Puzzle, Shield, X
   }
 });
 
@@ -74,16 +74,31 @@ const revealObserver = new IntersectionObserver((entries) => {
 
 document.querySelectorAll('.reveal').forEach((element) => revealObserver.observe(element));
 
-const tilt = document.querySelector('[data-tilt]');
-const tiltArea = document.querySelector('.hero-object');
-if (matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)').matches) {
-  tiltArea.addEventListener('pointermove', (event) => {
-    const rect = tiltArea.getBoundingClientRect();
-    const x = (event.clientX - rect.left) / rect.width - .5;
-    const y = (event.clientY - rect.top) / rect.height - .5;
-    tilt.style.transform = `rotate(${2.5 + x * 1.6}deg) perspective(1100px) rotateX(${-y * 2.4}deg) rotateY(${x * 2.4}deg)`;
-  });
-  tiltArea.addEventListener('pointerleave', () => {
-    tilt.style.transform = 'rotate(2.5deg)';
-  });
+
+const samples = [
+  ['Today',46,94,68,42],
+  ['Yesterday',35,61,84,29],
+  ['Monday',53,109,48,73]
+];
+let day = 0;
+function paintDay() {
+  const [label,visits,...times]=samples[day];
+  const sum=times.reduce((a,b)=>a+b);
+  const colors=['#b4c7ff','#ffbda3','#96dfca'];
+  const names=['Reading','Music','Social'];
+  document.querySelector('#day').textContent=label;
+  document.querySelector('#visits').textContent=visits+' visits';
+  document.querySelector('#total').textContent=Math.floor(sum/60)+'h '+sum%60+'m';
+  document.querySelector('#ticks').innerHTML=Array.from({length:120},(_,i)=>{
+    const minute=i*sum/120;
+    const group=minute<times[0]?0:minute<times[0]+times[1]?1:2;
+    const length=23+13*Math.sin(i*.31)**2+14*Math.sin(i*.087)**2;
+    return '<line x1="384" x2="'+(384+length)+'" y1="220" y2="220" stroke="'+colors[group]+'" stroke-width="5" stroke-linecap="round" transform="rotate('+i*3+')" style="--i:'+i+'"/>';
+  }).join('');
+  document.querySelector('#legend').innerHTML=times.map((t,i)=>'<span><i style="--c:'+colors[i]+'"></i>'+names[i]+' '+t+'m</span>').join('');
 }
+document.querySelectorAll('figcaption button').forEach((button,i)=>button.onclick=()=>{
+  day=(day+(i?-1:1)+samples.length)%samples.length;
+  paintDay();
+});
+paintDay();

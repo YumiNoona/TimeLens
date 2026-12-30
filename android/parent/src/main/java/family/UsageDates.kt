@@ -42,15 +42,33 @@ import java.time.*
         else -> {
             val minutes=stats.optLong("total")/60000
             SummaryBanner(if(day==today)"Today" else day.toString(),"${minutes/60}h ${minutes%60}m",if(live==null || now-(report?.optLong("at") ?:0)>60000)"Saved summary · May be incomplete" else "Latest phone report")
-            Text("Most used apps",style=MaterialTheme.typography.titleLarge)
             val apps=stats.getJSONArray("apps")
-            for(i in 0 until apps.length()){
-                val row=apps.getJSONObject(i)
-                Row(Modifier.fillMaxWidth()){
-                    Text(row.optString("name"),Modifier.weight(1f),maxLines=1)
-                    Text("${row.optInt("visits")} visits · ${row.optLong("ms")/60000} min")
+            var visits by remember {mutableStateOf(false)}
+            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                FilterChip(!visits,{visits=false},{Text("Time by app")})
+                FilterChip(visits,{visits=true},{Text("Visits")})
+            }
+            val metric=if(visits)"visits" else "ms"
+            val rows=List(apps.length()){apps.getJSONObject(it)}.sortedByDescending {it.optLong(metric)}
+            val total=if(visits)rows.sumOf {it.optLong(metric)} else stats.optLong("total")
+            if(rows.isEmpty())Text("No apps reported for this day.")
+            else if(visits)Text("Share of visits among reported apps",color=Muted)
+            Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+                rows.forEachIndexed { i,row ->
+                    val fraction by androidx.compose.animation.core.animateFloatAsState(
+                        (row.optLong(metric).toFloat()/total.coerceAtLeast(1)).coerceIn(0f,1f),label="Share")
+                    Surface(shape=MaterialTheme.shapes.large,color=Panel){
+                        Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                                Text(row.optString("name"),Modifier.weight(1f),maxLines=2,
+                                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text(if(visits)row.optInt("visits").toString()+" visits" else time(row.optLong("ms")),color=Mint)
+                            }
+                            LinearProgressIndicator(progress={fraction},modifier=Modifier.fillMaxWidth().height(8.dp),
+                                color=listOf(Ink,androidx.compose.ui.graphics.Color(0xffffbc9f),androidx.compose.ui.graphics.Color(0xffa6e5cd))[i%3])
+                        }
+                    }
                 }
-                LinearProgressIndicator(progress={ (row.optLong("ms").toFloat()/stats.optLong("total").coerceAtLeast(1)).coerceIn(0f,1f) },modifier=Modifier.fillMaxWidth().height(6.dp),color=pinColors[i%pinColors.size])
             }
         }
     }

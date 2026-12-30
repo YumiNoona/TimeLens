@@ -1,4 +1,8 @@
 package family
+import `in`.venusapp.timelens.ui.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 
 import android.Manifest
 import android.content.Intent
@@ -74,16 +78,16 @@ import org.json.JSONArray
         }
     }
     if(history)HistoryPanel(id,now,{history=false},{clear=true},{selected=it})
-    if(clear)AlertDialog(onDismissRequest={clear=false},title={Text("Clear this profile’s history?")},
+    if(clear)LensDialog(DialogMark.Delete,onDismissRequest={clear=false},title={Text("Clear this profile’s history?")},
         text={Text("Saved places stay. Earlier samples will be ignored on this parent phone.")},
         confirmButton={TextButton({
             synchronized(PlaceBook){Tracks.get(c).clear(id);s.edit().remove("trail").remove("events").remove("lastFix").remove("fixTime").putLong("clearBefore",now).putLong("through",now).apply()}
             clear=false;history=false
         }){Text("Clear")}},dismissButton={TextButton({clear=false}){Text("Cancel")}})
     selected?.let { p ->
-        AlertDialog(onDismissRequest={selected=null},title={Text(PlaceBook.stamp(p.at))},
+        LensDialog(DialogMark.Place,onDismissRequest={selected=null},title={Text(PlaceBook.stamp(p.at))},
             text={
-                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     Text("%.5f, %.5f · ±%d m".format(java.util.Locale.US,p.lat,p.lon,p.accuracy))
                     LocationMap(p.lat,p.lon)
                 }
@@ -96,11 +100,11 @@ import org.json.JSONArray
         var arrive by remember {mutableStateOf(true)}
         var leave by remember {mutableStateOf(true)}
         val exists=places.any { it.getString("name").equals(name.trim(),true) }
-        AlertDialog(onDismissRequest={save=null},title={Text("Save place")},text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+        LensDialog(DialogMark.Place,onDismissRequest={save=null},title={Text("Save place")},text={
+            Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("%.5f, %.5f · ±%d m".format(java.util.Locale.US,p.lat,p.lon,p.accuracy))
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    listOf("Home","School").forEach { n -> FilterChip(name==n,{name=n},{Text(n)}) }
+                    listOf("Home","School").forEach { n -> FilterChip(name==n,{name=n},{Text(n)},leadingIcon={ Icon(if(n=="Home") Icons.Outlined.Home else Icons.Outlined.School,null,Modifier.size(17.dp)) }) }
                 }
                 OutlinedTextField(name,{name=it.take(28)},singleLine=true,label={Text("Place name")})
                 Text("Radius · $radius m")
@@ -111,7 +115,7 @@ import org.json.JSONArray
                 Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
                     Text("Departure",Modifier.weight(1f));Switch(leave,{leave=it})
                 }
-                Text("Place alerts run in the background for all profiles. The initial position sets the starting state.",style=MaterialTheme.typography.bodySmall)
+                Text("Background alerts start after the first position.",style=MaterialTheme.typography.bodySmall)
                 if(exists)Text("This replaces the saved ${name.trim()} location.")
             }
         },confirmButton={TextButton({

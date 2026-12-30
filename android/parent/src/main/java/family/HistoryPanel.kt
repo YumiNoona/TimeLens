@@ -1,6 +1,5 @@
 package family
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
@@ -57,16 +56,7 @@ import org.json.JSONArray
                     TextButton(close){Text("Done")}
                 }
                 Text(c.profiles().getString(id,"").orEmpty()+"  ·  Last 500 days",style=MaterialTheme.typography.labelLarge)
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-                    TextButton({day=day.minusDays(1)},enabled=day>oldest){Text("‹ Prev")}
-                    FilledTonalButton({
-                        val picker=DatePickerDialog(c,{_,y,m,d->day=LocalDate.of(y,m+1,d)},day.year,day.monthValue-1,day.dayOfMonth)
-                        picker.datePicker.minDate=oldest.atStartOfDay(zone).toInstant().toEpochMilli()
-                        picker.datePicker.maxDate=now
-                        picker.show()
-                    },contentPadding=PaddingValues(10.dp)){Text(day.format(DateTimeFormatter.ofPattern("EEE, d MMM")))}
-                    TextButton({day=day.plusDays(1)},enabled=day<today){Text("Next ›")}
-                }
+                JudgeDate(day,oldest,today) { day=it }
                 key(day){
                     LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(vertical=12.dp)){
                         item{
@@ -76,8 +66,7 @@ import org.json.JSONArray
                                 FamilyMap(listOf(Pin("End",points.last(),pinColors[0])),points)
                                 Text("${clock(points.first().at)} – ${clock(points.last().at)}   ·   ${points.size} samples",style=MaterialTheme.typography.titleMedium)
                                 Text("Orange start · Green end. Lines join samples. Gaps over 15 min are left open.",style=MaterialTheme.typography.bodySmall)
-                                Text("Estimated stays",style=MaterialTheme.typography.titleLarge)
-                                if(visits.isEmpty())Text("No confirmed stays.")
+                                if(visits.isNotEmpty()) Text("Estimated stays",style=MaterialTheme.typography.titleLarge)
                             }
                         }
                         items(visits){v ->

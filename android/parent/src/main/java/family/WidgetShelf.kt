@@ -1,4 +1,5 @@
 package family
+import androidx.compose.animation.core.*
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -24,17 +25,25 @@ import family.parent.R
         }
         AnimatedVisibility(open) {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-                Text("Shortcuts open after you unlock TimeJudge.")
+                Text("Unlock TimeJudge to open a shortcut.")
                 listOf(
                     Triple("Family map",R.layout.map_widget,MapWidget::class.java),
                     Triple("Usage",R.layout.activity_widget,ActivityWidget::class.java)
                 ).forEach { (name,layout,type) ->
-                    AndroidView(factory={ LayoutInflater.from(it).inflate(layout,null,false) },
-                        modifier=Modifier.fillMaxWidth().height(94.dp))
+                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(name,Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
                     OutlinedButton({
                         fallback=!runCatching {manager.isRequestPinAppWidgetSupported &&
                             manager.requestPinAppWidget(ComponentName(context,type),null,null)}.getOrDefault(false)
-                    }){Text("Add "+name.lowercase())}
+                    }){Text("+ Add")}
+                    }
+                    val reveal=remember { Animatable(0f) }
+                    LaunchedEffect(layout) { reveal.animateTo(1f,tween(400)) }
+                    AndroidView(factory={ LayoutInflater.from(it).inflate(layout,null,false) },
+                        modifier=Modifier.fillMaxWidth().height(94.dp),update={ view ->
+                            view.alpha=reveal.value
+                            view.translationY=(1f-reveal.value)*18f
+                        })
                 }
                 if(fallback)Text("Press and hold an empty area of your home screen, then choose Widgets → TimeJudge.")
             }

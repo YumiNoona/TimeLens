@@ -1,4 +1,8 @@
 package family
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import `in`.venusapp.timelens.ui.*
 
 import android.Manifest
 import android.content.Intent
@@ -22,37 +26,53 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import org.json.JSONObject
 
-internal val Ink=Color(0xffb7c7ff)
-internal val Paper=Color(0xff1e1f26)
-internal val Panel=Color(0xff121318)
+internal val Ink=Color(0xffb6ccff)
+internal val Paper=Color(0xff101114)
+internal val Panel=Color(0xff1b1d23)
 internal val Mint=Color(0xffd2dcff)
 internal val Muted=Color(0xffbfc1cf)
 internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252),
-    surface=Paper,background=Paper,surfaceContainer=Panel,surfaceContainerLow=Panel,
-    surfaceContainerHighest=Color(0xff292b37),onSurface=Color(0xfff1f1fa),onSurfaceVariant=Muted,
-    secondaryContainer=Color(0xff353c58),onSecondaryContainer=Mint,
+    surface=Paper,background=Paper,surfaceContainer=Panel,surfaceContainerLow=Panel,surfaceContainerHigh=Color(0xff262832),
+    surfaceContainerHighest=Color(0xff282b34),onSurface=Color(0xfff1f1fa),onSurfaceVariant=Muted,
+    secondaryContainer=Color(0xff303b56),onSecondaryContainer=Mint,
     primaryContainer=Color(0xff303854),onPrimaryContainer=Mint,outlineVariant=Color(0xff444654))
 
 @Composable internal fun BrandMark(dp:Int){
     Image(androidx.compose.ui.res.painterResource(family.parent.R.drawable.ic_launcher_foreground),null,Modifier.size(dp.dp))
 }
 
-@Composable private fun TabIcon(i:Int,selected:Int){
-    Canvas(Modifier.size(24.dp)){
-                    val c=if(i==selected)Ink else Muted
-                    val d=size.width/24
-                    val line=Stroke(d*2)
-                    when(i){
-                        0->{drawCircle(c,8*d,style=line);drawCircle(c,3*d);drawLine(c,Offset(12*d,0f),Offset(12*d,5*d),2*d);drawLine(c,Offset(12*d,19*d),Offset(12*d,24*d),2*d)}
-                        1->{drawCircle(c,9*d,style=line);drawLine(c,center,Offset(12*d,6*d),2*d);drawLine(c,center,Offset(16*d,14*d),2*d)}
-                        2->listOf(9,17,13).forEachIndexed { j,h ->drawLine(c,Offset((5+7*j)*d,21*d),Offset((5+7*j)*d,(21-h)*d),4*d,StrokeCap.Round)}
-                        else->for(j in 0..2){
-                            val y=(5+7*j)*d
-                            drawLine(c,Offset(2*d,y),Offset(22*d,y),2*d)
-                            drawCircle(c,3*d,Offset((if(j==1)16 else 8)*d,y))
-                        }
-                    }
-                }
+@Composable private fun TabIcon(i:Int,selected:Int) {
+    val active = i == selected
+    val image = when (i) {
+        0 -> if (active) Icons.Filled.Map else Icons.Outlined.Map
+        1 -> if (active) Icons.Filled.Timer else Icons.Outlined.Timer
+        2 -> if (active) Icons.Filled.InsertChart else Icons.Outlined.InsertChart
+        else -> if (active) Icons.Filled.Settings else Icons.Outlined.Settings
+    }
+    Icon(image, null, tint = if (active) Ink else Muted)
+}
+
+@Composable internal fun JudgeDate(day: java.time.LocalDate, first:java.time.LocalDate,
+    today:java.time.LocalDate, change:(java.time.LocalDate)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween,
+        verticalAlignment=Alignment.CenterVertically) {
+        IconButton({ change(day.minusDays(1)) }, enabled = day > first) {
+            Icon(Icons.Outlined.ChevronLeft, "Previous day")
+        }
+        TextButton({open=true}) {
+            Icon(Icons.Outlined.CalendarMonth,null,Modifier.size(19.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(if(day==today) "Today" else day.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy")))
+        }
+        IconButton({change(day.plusDays(1))}, enabled=day<today) {
+            Icon(Icons.Outlined.ChevronRight,"Next day")
+        }
+    }
+    if (open) CompactCalendar(day,null,{open=false}) { _, date ->
+        open=false
+        change(date.coerceIn(first,today))
+    }
 }
 
 @Composable internal fun JudgeTabs(selected:Int,rail:Boolean=false,choose:(Int)->Unit){
@@ -60,11 +80,11 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
     if(rail) NavigationRail(containerColor=Panel,windowInsets=WindowInsets(0,0,0,0)){
         Spacer(Modifier.height(24.dp))
         labels.forEachIndexed { i,label ->
-            NavigationRailItem(selected==i,{choose(i)},label={Text(label)},icon={TabIcon(i,selected)})
+            NavigationRailItem(selected==i,{choose(i)},colors=NavigationRailItemDefaults.colors(indicatorColor=Color.Transparent),label={Text(label)},icon={TabIcon(i,selected)})
         }
     } else NavigationBar(containerColor=Panel,windowInsets=WindowInsets(0,0,0,0)){
         labels.forEachIndexed { i,label ->
-            NavigationBarItem(selected==i,{choose(i)},label={Text(label)},icon={TabIcon(i,selected)})
+            NavigationBarItem(selected==i,{choose(i)},colors=NavigationBarItemDefaults.colors(indicatorColor=Color.Transparent),label={Text(label)},icon={TabIcon(i,selected)})
         }
     }
 }
@@ -75,7 +95,7 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
         Column(Modifier.fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
             Text("YOUR FAMILY",color=Ink,letterSpacing=2.sp,style=MaterialTheme.typography.labelMedium)
             Text("Connect a phone",fontSize=30.sp,lineHeight=36.sp,fontWeight=FontWeight.Bold)
-            listOf("Give the phone a nickname","Enter its code in TimeLens → Family","Match the numbers on both phones").forEachIndexed { i,t ->
+            listOf("Give the phone a nickname","In TimeLens, open Family → Connect TimeJudge","Match the numbers on both phones").forEachIndexed { i,t ->
                 Row(verticalAlignment=Alignment.CenterVertically){
                     Box(Modifier.size(28.dp).background(Mint,CircleShape),contentAlignment=Alignment.Center){Text((i+1).toString(),color=Panel)}
                     Text(t,Modifier.padding(start=12.dp),style=MaterialTheme.typography.bodyMedium)
@@ -89,7 +109,7 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
 @Composable internal fun TelegramButton(){
     val c=LocalContext.current
     TextButton({runCatching { c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/TimeLensFamilyBot"))) }},
-        Modifier.fillMaxWidth()){Text("Open TimeLens on Telegram ↗")}
+        Modifier.fillMaxWidth()){Text("Open Telegram bot")}
 }
 
 @Composable internal fun ProfileStrip(ids:List<String>,selected:String?,reports:Map<String,JSONObject>,now:Long,name:(String)->String,choose:(String)->Unit){

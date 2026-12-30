@@ -1,5 +1,5 @@
 # TimeLens family handbook
-**Android 4.2.1**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
+**Android 4.2.2**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
 ## Start here
 
@@ -8,21 +8,21 @@
 | Give 15 extra minutes today | TimeJudge → Limits → Change, or Telegram → My devices → Time limits → Adjust |
 | End an app break now | TimeJudge → Limits → End family break, or Telegram → App breaks → End break |
 | Restore a paused rule | Resume the rule. This also clears today’s bonus. |
-| Stop all local restrictions | TimeLens → Settings → Blocking protection → Stop limits and release policies |
+| Stop all local restrictions | TimeLens → Settings → Security → Blocking protection → Stop limits and release policies |
 | Reset the app PIN | TimeLens lock screen → Forgot PIN? Requires prior recovery setup |
 | Find a phone after it loses internet | TimeJudge → Map → Last known. Check the age before relying on it. |
 | See where a phone stopped | Map → select the profile → Trips & stays → choose a date |
-| Check a missing spreadsheet | TimeLens → Settings → Online backup → Last workbook → Sync now |
+| Check a missing spreadsheet | TimeLens → Settings → Data → Online backup → Last workbook → Sync now |
 
 ## 1. Set up two devices
 
 Install **TimeLens-Android.apk** on each phone or tablet. Set a different nickname on each, for example School phone and Home tablet. Install **TimeJudge.apk** once on the parent phone if you want a shared map, saved routes or place alerts. Telegram works independently. No parent phone needs to act as the bot server.
 
-1. In each TimeLens installation, open **Settings → Permissions**. Grant Usage access for reports, Accessibility for blocking, and notifications for visible sharing and warnings. Enable **Blocking** in Block. Turn on only the optional features your family wants. Explain the visible sharing notification and its Stop action.
+1. In each TimeLens installation, open **Settings → Permissions**. Grant Usage access for reports, Accessibility for blocking, and notifications for visible sharing and warnings. Enable **Blocking** in Block → Settings. Turn on only the optional features your family wants. Explain the visible sharing notification and its Stop action.
 2. Create phone and app rules on each device. TimeJudge adjusts existing rules. Telegram can also create a phone rule. They cannot grant Android permissions remotely.
-3. Pair the apps together in person. In TimeJudge, secure the phone with an Android screen lock and tap **Pair a phone** for your first device or **+ Add child** for another. Enter the five-character code in TimeLens → Settings → Family within three minutes. Compare both six-digit numbers, then tap Share only if they match. Use a separate profile for every device.
-4. For Telegram, open **Link Telegram** on the sharing device. Create a code, then privately send `/pair ABC23` to [@TimeLensFamilyBot](https://t.me/TimeLensFamilyBot), replacing ABC23 with that code. Type the six digits returned by the bot into TimeLens. Select access and confirm. Start sharing. Regular users never need BotFather or a token.
-5. To add TimeJudge while Telegram is sharing, open Settings → Family → Pair TimeJudge. Enter the five characters, tap Check code and compare the six digits. Telegram stays linked. To add Telegram to TimeJudge, stop sharing first, link Telegram and restart sharing. Never forward a code.
+3. Pair the apps together in person. In TimeJudge, secure the phone with an Android screen lock and tap **Pair a phone** for your first device or **+ Add child** for another. Enter the five-character code in TimeLens → Settings → Family → Connect TimeJudge within three minutes. Compare both six-digit numbers, then tap Share only if they match. Use a separate profile for every device.
+4. For Telegram, open **Connect Telegram** on the sharing device. Create a code, then privately send `/pair ABC23` to [@TimeLensFamilyBot](https://t.me/TimeLensFamilyBot), replacing ABC23 with that code. Type the six digits returned by the bot into TimeLens. Select access and confirm. Start sharing. Regular users never need BotFather or a token.
+5. To add TimeJudge while Telegram is sharing, open Settings → Family → Connect TimeJudge. Enter the five characters, tap Check code and compare the six digits. Telegram stays linked. To add Telegram to TimeJudge, stop sharing first, link Telegram and restart sharing. Never forward a code.
 
 Google Drive, TimeJudge and Telegram are three separate connections. Sharing a Google login does not pair a phone. Disconnecting one service does not revoke the others.
 
@@ -31,7 +31,7 @@ Google Drive, TimeJudge and Telegram are three separate connections. Sharing a G
 | Protection | How it works |
 |---|---|
 | App lock | A separate 4–12 digit PIN gates opening or returning to TimeLens. |
-| App PIN recovery | Before forgetting the PIN, open Settings → App lock → Set up PIN recovery. Enter the current app PIN, an email address and a unique 12–128 character passphrase. Store the passphrase privately. Recovery is local and sends no email. |
+| App PIN recovery | Before forgetting the PIN, open Settings → Security → App lock → Set up PIN recovery. Enter the current app PIN, an email address and a unique 12–128 character passphrase. Store the passphrase privately. Recovery is local and sends no email. |
 | Forgot PIN? | Enter the enrolled details and a new app PIN. Recovery is consumed after success. Enroll again. Five incorrect attempts trigger a one-minute delay. |
 | Blocking PIN | Guards rule changes and protected release actions. The app PIN recovery process cannot reset it. Save it securely before enabling strict controls. |
 | Parent authentication | TimeJudge uses the parent device’s own screen lock. Telegram access follows the linked private account. Protect both accounts and devices. |
@@ -40,7 +40,7 @@ Google Drive, TimeJudge and Telegram are three separate connections. Sharing a G
 
 ### Owner release procedure
 
-On the supervised phone, open **Settings → Blocking protection → Stop limits and release policies**. Enter the blocking PIN if configured, review the dialog and tap **Stop limits**. Check the status afterward. This stops focus, app, web, media and call limits and attempts to release TimeLens restrictions on installs, the clock and removal. It keeps rules, PINs, history, backups and Android enrollment. Stop Family sharing separately. If the managed policy does not clear, contact the authorized administrator.
+On the supervised phone, open **Settings → Security → Blocking protection → Stop limits and release policies**. Enter the blocking PIN if configured, review the dialog and tap **Stop limits**. Check the status afterward. This stops focus, app, web, media and call limits and attempts to release TimeLens restrictions on installs, the clock and removal. It keeps rules, PINs, history, backups and Android enrollment. Stop Family sharing separately. If the managed policy does not clear, contact the authorized administrator.
 
 **Ordinary phone** — Add extra removal step uses Android device administration. The owner can remove it. Use Turn off extra removal step before uninstalling.
 
@@ -51,9 +51,9 @@ On the supervised phone, open **Settings → Blocking protection → Stop limits
 - **Two-hour phone rule.** Block → Shared time limits → Add shared limit → Whole phone. Set 120 minutes, 00:00–24:00, and the days. Home, Settings and TimeLens count while unlocked. Locking, screen off and allowed apps pause this timer. Essential controls remain reachable even after time runs out.
 - **Music for three hours.** Create an App group for the player, set 180 minutes and enable Continue after phone limit. Enable Background playback and grant notification access. Supported media sessions can count with the display off. A player that has used 120 minutes has 60 left. Unsupported players may not pause automatically.
 - **Normal** allows five-minute breaks subject to the configured PIN. **Medium** requires a blocking PIN for each break. **Strict** offers no local break. Protect rule edits separately.
-- **Warnings and widgets.** Select warning times and vibration in the limit editor. Check the Android notification channel. Turn on the edge tab under Shared time limits. Long-press the launcher to add the countdown widget.
-- **Calls.** In Block → Set call limit, choose daily minutes. Save full allowed numbers with country codes. Use phone limit too applies both caps. Android call screening and redirection can restrict new calls while retaining the existing dialer. Ending eligible active calls at the cap requires TimeLens as the default Phone app. Emergency calls remain available. Internet calls and inaccurate caller ID can escape these controls. Daily reports → Include calls adds masked rows to new reports.
-- **Family break.** Enable Allow family breaks locally, blocking and Accessibility. A break pauses eligible apps for 1–120 minutes. It leaves calls and protected controls available. Ending a break does not cancel the daily rule.
+- **Warnings and widgets.** Select warning times and vibration in the limit editor. Check the Android notification channel. Turn on Time remaining in Block → Settings. Long-press the launcher to add the countdown widget.
+- **Calls.** In Block → Apps → Call limit → Set limit, choose daily minutes. Save full allowed numbers with country codes. Link phone limit applies both caps. Android call screening and redirection can restrict new calls while retaining the existing dialer. Ending eligible active calls at the cap requires TimeLens as the default Phone app. Emergency calls remain available. Internet calls and inaccurate caller ID can escape these controls. Daily reports → Include calls adds masked rows to new reports.
+- **Family break.** Enable Let a parent pause apps locally, blocking and Accessibility. A break pauses eligible apps for 1–120 minutes. It leaves calls and protected controls available. Ending a break does not cancel the daily rule.
 
 **Widget previews.** Open Settings in TimeLens or Manage in TimeJudge. Tap Preview home screen widgets and select Add. Confirm placement in your launcher. TimeJudge shortcuts open the map or usage behind the device lock. TimeLens previews use sample numbers.
 
@@ -97,7 +97,7 @@ Telegram messages are cloud messages. Cloudflare processes the requests and Tele
 
 ## 6. Backups, reports and reinstalling
 
-1. On each device use **Settings → Online backup**, set a unique device name and connect Google Drive. Check Last backup and Last workbook. A shared account can see both folders.
+1. On each device use **Settings → Data → Online backup**, set a unique device name and connect Google Drive. Check Last backup and Last workbook. A shared account can see both folders.
 2. Look for a folder like `TimeLens - School phone (a1b2c3)`. It contains `TimeLens-history.gz` and dated workbooks such as `2026-12/2026-12-29/TimeLens-2026-12-29.xlsx`. The backup updates roughly every six hours. A completed day’s workbook follows midnight. Android may defer jobs.
 3. Before uninstalling, use **Sync now**, check the timestamp and verify the file in Drive. Prefer installing a signed update in place. A different signing key may prevent an in-place update.
 4. After reinstalling, reconnect the same account on the same device and Android user. Review any existing-backup prompt and choose **Restore from Drive** before replacing the backup. If a reset or device change prevents matching, download the correct .gz and use Settings → Storage & backup → Restore history. Inspect History afterward. Recheck permissions, rules, PINs and pairings separately.

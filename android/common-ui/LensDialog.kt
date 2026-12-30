@@ -23,6 +23,7 @@ internal enum class DialogMark(val image: ImageVector) {
     Shield(Icons.Outlined.Shield), Lock(Icons.Outlined.Lock), Web(Icons.Outlined.Language),
     Apps(Icons.Outlined.Apps), Filter(Icons.Outlined.Tune), Restore(Icons.Outlined.Restore),
     People(Icons.Outlined.People), Delete(Icons.Outlined.DeleteOutline), Cloud(Icons.Outlined.CloudUpload),
+    Place(Icons.Outlined.LocationOn), Timer(Icons.Outlined.Schedule), AddPerson(Icons.Outlined.PersonAdd),
     Rules(Icons.Outlined.PlaylistAdd), Access(Icons.Outlined.VerifiedUser), Call(Icons.Outlined.Call)
 }
 

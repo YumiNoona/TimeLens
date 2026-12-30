@@ -16,10 +16,11 @@ android {
         applicationId = "com.veilafk.timelens.parent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40201
-        versionName = "4.2.1"
+        versionCode = 40202
+        versionName = "4.2.2"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")
+    sourceSets["main"].java.srcDir("../common-ui")
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -44,6 +45,7 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation("androidx.activity:activity-compose:1.12.4")
     implementation("androidx.compose.material3:material3")

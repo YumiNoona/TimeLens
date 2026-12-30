@@ -32,8 +32,8 @@ import androidx.compose.ui.unit.*
                 }
                 LinearProgressIndicator(progress={seconds/180f},modifier=Modifier.fillMaxWidth().height(5.dp))
                 Text(if(matching)"Check all six digits on both phones. If they match, tap Share in TimeLens."
-                    else "On the other phone, open TimeLens → Settings → Family. Enter these five characters and tap Check code.")
-                if(!matching)Text("Already using Telegram? Tap Pair TimeJudge in Family first. Keep this screen open.",color=Muted,style=MaterialTheme.typography.bodyMedium)
+                    else "TimeLens → Settings → Family → Connect TimeJudge")
+                if(!matching)Text("Enter this code there. Keep TimeJudge open.",color=Muted,style=MaterialTheme.typography.bodyMedium)
             }else Text("Create a fresh code to try again. Codes last three minutes.",color=Muted)
             Row(verticalAlignment=Alignment.CenterVertically){
                 if(valid)Text("%d:%02d left".format(seconds/60,seconds%60),color=Ink,modifier=Modifier.weight(1f))

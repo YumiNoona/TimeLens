@@ -1,4 +1,9 @@
 package family
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import `in`.venusapp.timelens.ui.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 import android.app.KeyguardManager
 import androidx.lifecycle.lifecycleScope
@@ -99,14 +104,14 @@ class ParentActivity:ComponentActivity(){
                     if(unlocked) Home() else Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).widthIn(max=520.dp).padding(28.dp),
                         verticalArrangement=Arrangement.spacedBy(18.dp,androidx.compose.ui.Alignment.CenterVertically)){
                         IntroDial()
-                        Text("TimeJudge",style=MaterialTheme.typography.displaySmall,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-                        Text("Unlock to see your family map, activity and limits.", color=Muted)
+                        Text("TimeJudge",modifier=Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),style=MaterialTheme.typography.displaySmall,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                        Text("Map, limits and activity",modifier=Modifier.align(androidx.compose.ui.Alignment.CenterHorizontally),color=Muted)
                         Button({
                             val prompt=getSystemService(KeyguardManager::class.java)
                                 .createConfirmDeviceCredentialIntent("TimeJudge","Unlock family controls")
                             if(prompt!=null)authenticate.launch(prompt)
                             else startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
-                        },Modifier.fillMaxWidth()){Text("Unlock with screen lock")}
+                        },Modifier.fillMaxWidth()){Icon(Icons.Outlined.Lock,null,Modifier.size(18.dp));Spacer(Modifier.width(8.dp));Text("Unlock TimeJudge")}
                     }
                 }
             }
@@ -190,7 +195,7 @@ class ParentActivity:ComponentActivity(){
                 horizontalArrangement=Arrangement.spacedBy(10.dp)){
                 BrandMark(38)
                 Text("TimeJudge",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
-                if(profiles.isNotEmpty())FilledTonalButton({add=true}){Text("+ Add child")}
+                if(profiles.isNotEmpty())FilledTonalButton({add=true}){Icon(Icons.Outlined.PersonAdd,null,Modifier.size(18.dp));Spacer(Modifier.width(6.dp));Text("Add child")}
             }
             if(profiles.isEmpty()){
                 Welcome {add=true}
@@ -226,7 +231,7 @@ class ParentActivity:ComponentActivity(){
                 }else if(section==2) UsageDates(id,report,now)
                 else if(section==1 && report==null) Text("Waiting for TimeLens. Controls will appear when the phone connects.")
                 else if(section==1 && report!=null){
-                    if(pending.containsKey(id)) Text("Sending the change… Keep this screen open. No tap needed on the other phone.")
+                    if(pending.containsKey(id)) Text("Sending… Keep TimeJudge open.")
                     else if(report.optString("result").isNotBlank())Text("Last change · "+report.optString("result"))
                     Dashboard(report,now,pending.containsKey(id)){cmd ->
                         pair.edit().putString("pending",cmd.toString()).apply()
@@ -238,7 +243,14 @@ class ParentActivity:ComponentActivity(){
                 if((section==3 && paired) || !paired){
                 if(paired){
                 var expand by remember {mutableStateOf(false)}
-                TextButton({expand=!expand}){ Text(if(expand)"Hide saved reports" else "Drive and saved reports") }
+                Surface(onClick={expand=!expand},shape=RoundedCornerShape(18.dp),color=Panel) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Outlined.CloudDownload,null,tint=Ink)
+                        Text("Drive and saved reports",Modifier.weight(1f))
+                        Icon(if(expand) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,null)
+                    }
+                }
                 if(expand) {
                     var link by remember {mutableStateOf(store.getString("link$id","").orEmpty())}
                     val summary=remember(summaryRevision){store.getString("report$id","").orEmpty()}
@@ -257,9 +269,9 @@ class ParentActivity:ComponentActivity(){
                     }){Text("Save and open folder")}
                 }
                 }
-                TextButton({deleting=true}){Text("Remove profile")}
-                if(deleting)AlertDialog(onDismissRequest={deleting=false},title={Text("Remove this device?")},
-                    text={Text("Also stop sharing in TimeLens on the child’s phone. Applied daily limits stay in place.")},
+                TextButton({deleting=true}){Text("Remove profile",color=MaterialTheme.colorScheme.error)}
+                if(deleting)LensDialog(DialogMark.Delete,onDismissRequest={deleting=false},title={Text("Remove this device?")},
+                    text={Text("Stop sharing in TimeLens too. Existing limits stay in place.")},
                     confirmButton={TextButton({
                         val secret=pair.getString("secret",null)
                         synchronized(PlaceBook){ Tracks.get(this@ParentActivity).forget(id); synchronized(Relay){pair.edit().clear().commit()} }
@@ -277,8 +289,8 @@ class ParentActivity:ComponentActivity(){
         }
         }
         }
-        if(add)AlertDialog(onDismissRequest={add=false},title={Text("New child profile")},
-            text={OutlinedTextField(label,{label=it.take(24)},label={Text("Nickname")},singleLine=true)},
+        if(add)LensDialog(DialogMark.AddPerson,onDismissRequest={add=false},title={Text("Add a child")},
+            text={OutlinedTextField(label,{label=it.take(24)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),label={Text("Nickname")},singleLine=true)},
             confirmButton={TextButton({
                 val id=UUID.randomUUID().toString()
                 Relay.begin(device(id))
@@ -288,7 +300,7 @@ class ParentActivity:ComponentActivity(){
                 profiles=ids()
                 label=""
                 add=false
-            },enabled=label.isNotBlank() && profiles.none {store.getString(it,"").equals(label.trim(),true)}){Text("Add")}},
+            },enabled=label.isNotBlank() && profiles.none {store.getString(it,"").equals(label.trim(),true)}){Text("Create code")}},
             dismissButton={TextButton({add=false}){Text("Cancel")}})
     }
 
@@ -341,21 +353,33 @@ class ParentActivity:ComponentActivity(){
                 send(JSONObject().put("session",report.getString("session")).put("id",b.getString("id")).put("mode",mode).put("value",value).put("at",System.currentTimeMillis()))
                 editing=null
             }
-            AlertDialog(onDismissRequest={editing=null},title={Text(b.getString("name"))},text={
-                Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-                    OutlinedTextField(minutes,{minutes=it.filter(Char::isDigit).take(4)},label={Text("Daily limit in minutes")},
+            LensDialog(DialogMark.Timer,onDismissRequest={editing=null},title={Text(b.getString("name"))},text={
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                        for (n in listOf(30,60,120,180)) {
+                            Surface(onClick={minutes=n.toString()},modifier=Modifier.weight(1f),
+                                shape=RoundedCornerShape(12.dp),
+                                color=if(minutes==n.toString()) Ink else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                contentColor=if(minutes==n.toString()) Paper else Mint) {
+                                Box(Modifier.height(44.dp),contentAlignment=androidx.compose.ui.Alignment.Center) {
+                                    Text(if(n==30)"30m" else "${n/60}h")
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(minutes,{minutes=it.filter(Char::isDigit).take(4)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),label={Text("Daily minutes")},
                         keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number),singleLine=true)
-                    Text("Saving the daily limit clears today’s bonus.")
+                    Text("Saving resets today’s bonus.",style=MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
-                    Text("Set today’s bonus")
+                    Text("Apply a bonus now",style=MaterialTheme.typography.titleSmall)
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
                         listOf(15,30,60).forEach { n -> OutlinedButton({change("bonus",n)},enabled=fresh,
-                            contentPadding=PaddingValues(10.dp)){Text("+$n min")} }
+                            modifier=Modifier.weight(1f),contentPadding=PaddingValues(6.dp)){Text("+$n min")} }
                     }
-                    TextButton({change("bonus",-1)},enabled=fresh){Text("Pause this limit until midnight")}
+                    TextButton({change("bonus",-1)},enabled=fresh){Text("Pause until midnight")}
                     TextButton({change("bonus",0)},enabled=fresh){Text("Restore regular schedule")}
                 }
-            },confirmButton={TextButton({change("limit",minutes.toInt())},enabled=fresh && minutes.toIntOrNull() in 1..1440){Text("Save daily limit")}},
+            },confirmButton={TextButton({change("limit",minutes.toInt())},enabled=fresh && minutes.toIntOrNull() in 1..1440){Text("Save limit")}},
                 dismissButton={TextButton({editing=null}){Text("Cancel")}})
         }
     }

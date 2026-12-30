@@ -1,6 +1,5 @@
 package family
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -26,25 +25,16 @@ import java.time.*
         selected=date
         c.pair(id).edit().putString("usageDay",date.toString()).putLong("requested",now).apply()
     }
-    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){
-        TextButton({show(day.minusDays(1))},enabled=day>first){Text("‹ Prev")}
-        FilledTonalButton({
-            val picker=DatePickerDialog(c,{_,y,m,d->show(LocalDate.of(y,m+1,d))},day.year,day.monthValue-1,day.dayOfMonth)
-            picker.datePicker.minDate=first.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            picker.datePicker.maxDate=now
-            picker.show()
-        }){Text(day.toString())}
-        TextButton({show(day.plusDays(1))},enabled=day<today){Text("Next ›")}
-    }
+    JudgeDate(day,first,today,::show)
     when{
-        stats==null -> Text("No saved summary. Keep both phones connected to fetch this date.")
+        stats==null -> Text("No summary yet. Connect both phones to sync.")
         !stats.has("apps")->Text("Usage access is off.")
         else -> {
             val minutes=stats.optLong("total")/60000
             SummaryBanner(if(day==today)"Today" else day.toString(),"${minutes/60}h ${minutes%60}m",if(live==null || now-(report?.optLong("at") ?:0)>60000)"Saved summary · May be incomplete" else "Latest phone report")
             val apps=stats.getJSONArray("apps")
             var visits by remember {mutableStateOf(false)}
-            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            if (apps.length() > 0) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                 FilterChip(!visits,{visits=false},{Text("Time by app")})
                 FilterChip(visits,{visits=true},{Text("Visits")})
             }

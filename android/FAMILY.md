@@ -1,4 +1,4 @@
-# TimeLens and TimeJudge 4.2.1
+# TimeLens and TimeJudge 4.2.2
 
 Install **TimeLens-Android.apk** on each supervised Android phone. Install **TimeJudge.apk** on your own Android phone. Use one profile per device. Both apps work on Android 10 or newer. The family connection does not require Google accounts, Family Link or WhatsApp.
 
@@ -28,11 +28,11 @@ TimeJudge shows the age and reported accuracy of each fix. Tap **Show map** for 
 
 ## Using both connections
 
-If Telegram is already sharing, choose **Settings → Family → Pair TimeJudge** on the child phone. Type the five characters, tap Check code and compare the six digits. Keep TimeJudge open. Telegram remains linked. For map requests choose **Enable live location** in Family, allow precise location and turn on Android Location. Telegram access alone does not start GPS sharing. A dated last-known position can be up to 24 hours old.
+If Telegram is already sharing, choose **Settings → Family → Connect TimeJudge** on the child phone. Type the five characters, tap Check code and compare the six digits. Keep TimeJudge open. Telegram remains linked. For map requests choose **Enable live location** in Family, allow precise location and turn on Android Location. Telegram access alone does not start GPS sharing. A dated last-known position can be up to 24 hours old.
 
 ## Telegram without TimeJudge
 
-1. On each child phone open Family → Link Telegram. Enter a distinct nickname, then Create code.
+1. On each child phone open Family → Connect Telegram. Enter a distinct nickname, then Create code.
 2. In a private chat with [@TimeLensFamilyBot](https://t.me/TimeLensFamilyBot) send /pair followed by that code within three minutes. Enter the bot’s six digits back in TimeLens, select permissions and confirm the parent. Never forward a pairing code.
 3. Enable live location or family breaks separately if needed. Tap Start sharing. Keep the child online with sharing active. Repeat for the second phone in the same chat. TimeJudge can also pair independently.
 4. Send /kids and use the number shown for each device. Try /today 1, /apps 1, /history 1 YYYY-MM-DD, /where 1 or /status 1. Use /phone 1 120 to create a daily two-hour phone rule if none exists. For existing rules, run /limits 1 first, then /bonus 1 2 15 to add 15 minutes to rule 2 today. Use /help for changes. Wait for the device reply. The bot edits the waiting message when the device replies or after a 90-second timeout. Check current status before repeating a change.
@@ -46,4 +46,4 @@ The apps use an encrypted, short-lived relay at timelens.venusapp.in/api/family.
 
 Use **Drive and saved reports** for a privately shared report folder or imported daily JSON summary. TimeJudge stores the folder link and the latest imported summary locally. Drive permissions and backups remain separate from live sharing. Do not share a full backup folder publicly.
 
-To disconnect, stop and unpair in TimeLens and remove the profile in TimeJudge. Delete Drive shares separately. Unpairing does not erase the daily limits already saved on the child phone. TimeLens → Settings → Blocking protection has a PIN-guarded release for limits and managed policies. Android device ownership requires separate provisioning. Installing these APKs never enrolls a phone.
+To disconnect, stop and unpair in TimeLens and remove the profile in TimeJudge. Delete Drive shares separately. Unpairing does not erase the daily limits already saved on the child phone. TimeLens → Settings → Security → Blocking protection has a PIN-guarded release for limits and managed policies. Android device ownership requires separate provisioning. Installing these APKs never enrolls a phone.

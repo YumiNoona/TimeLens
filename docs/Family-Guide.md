@@ -77,7 +77,7 @@ To create a whole-phone rule, select Time limits → Set daily phone limit or se
 
 Telegram location access allows the bot to request a position. In TimeLens → Settings → Family, also enable live location and confirm sharing. Android Location and Precise access must be on. If a fresh fix is unavailable, Map can show a dated last-known point from this sharing session for up to 24 hours. Check its age and accuracy.
 
-Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent identifiers and may skip after unpairing. The examples below use device 2 and rule 1.
+Tap **My devices** or send `/kids`. Pick the number shown. After a removal, devices are renumbered from #1 in pairing order. Check /kids before typing a command. Old buttons can only target the original pairing. The examples below use device 2 and rule 1.
 
 | Send | What happens |
 |---|---|

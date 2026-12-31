@@ -76,7 +76,7 @@ export class FamilyDirectory extends DurableObject {
           return response({})
         }
       }
-      const answer=this.dir.chat(String(who.id),body.update_id,text,now)
+      const answer=this.dir.chat(String(who.id),body.update_id,text,now,Boolean(callback))
       if(answer?.requestId)this.announcing.add(answer.requestId)
       try{
         if(answer?.requestId)await this.schedule()

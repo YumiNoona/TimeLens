@@ -58,7 +58,7 @@ class UsageRepository(private val context: Context, val preferences: Preferences
     fun hasAccess(): Boolean =
         context
             .getSystemService(AppOpsManager::class.java)
-            .unsafeCheckOpNoThrow(
+            .checkOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS,
                 Process.myUid(),
                 context.packageName,

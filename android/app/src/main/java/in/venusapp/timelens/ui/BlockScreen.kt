@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -133,7 +134,7 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                     }
                     if (section == 0)
                         IconButton(onClick = { guard { bulk = true } }) {
-                            Icon(Icons.Outlined.PlaylistAdd, "Create multiple app rules")
+                            Icon(Icons.AutoMirrored.Outlined.PlaylistAdd, "Create multiple app rules")
                         }
                 }
             }

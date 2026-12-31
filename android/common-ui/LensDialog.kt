@@ -7,6 +7,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,7 +25,7 @@ internal enum class DialogMark(val image: ImageVector) {
     Apps(Icons.Outlined.Apps), Filter(Icons.Outlined.Tune), Restore(Icons.Outlined.Restore),
     People(Icons.Outlined.People), Delete(Icons.Outlined.DeleteOutline), Cloud(Icons.Outlined.CloudUpload),
     Place(Icons.Outlined.LocationOn), Timer(Icons.Outlined.Schedule), AddPerson(Icons.Outlined.PersonAdd),
-    Rules(Icons.Outlined.PlaylistAdd), Access(Icons.Outlined.VerifiedUser), Call(Icons.Outlined.Call)
+    Rules(Icons.AutoMirrored.Outlined.PlaylistAdd), Access(Icons.Outlined.VerifiedUser), Call(Icons.Outlined.Call)
 }
 
 @Composable

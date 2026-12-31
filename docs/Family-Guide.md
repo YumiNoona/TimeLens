@@ -1,6 +1,10 @@
 # TimeLens family handbook
 **Android 4.2.3**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
+[TimeLens APK for the supervised device](https://timelens.venusapp.in/api/download?platform=android) · [TimeJudge APK for the parent](https://timelens.venusapp.in/api/download?platform=parent)
+
+Install over 4.2.2 to keep local history and connections.
+
 ## Start here
 
 | What you want | Where to go |
@@ -91,6 +95,10 @@ Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent
 | `/unlock 2` | End the family break early |
 | `/cancel 2` | Stop a queued request before the phone picks it up |
 | `/remove` or `/unpair 2` | Select the phone, then choose Disconnect now or Cancel within three minutes |
+
+**Check-ins during sleep**
+
+In TimeLens → Settings → Permissions → All permissions, check Background activity and Battery optimization separately. Tap Manage beside Battery optimization, show all apps and select TimeLens. Choose Don’t optimize if available. Look for “Exempt from Doze” when you return. This can increase battery use. Android may still delay work.
 
 **Connection and alerts**
 

@@ -28,7 +28,7 @@ class PersonalActivity:ComponentActivity(){
 
     override fun onResume(){
         super.onResume()
-        allowed=getSystemService(AppOpsManager::class.java).unsafeCheckOpNoThrow(
+        allowed=getSystemService(AppOpsManager::class.java).checkOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,applicationInfo.uid,packageName)==AppOpsManager.MODE_ALLOWED
         revision++
     }
@@ -63,8 +63,8 @@ class PersonalActivity:ComponentActivity(){
 
     private fun duration(ms:Long)=if(ms in 1..59999)"<1 min" else "%dh %02dm".format(ms/3600000,ms/60000%60)
 
-    override fun onCreate(state:Bundle?){
-        super.onCreate(state)
+    override fun onCreate(savedInstanceState: Bundle?){
+        super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xffb7c7ff),surface=Color(0xff191a21))){
                 Surface(Modifier.fillMaxSize()){

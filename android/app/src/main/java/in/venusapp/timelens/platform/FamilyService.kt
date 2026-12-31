@@ -82,6 +82,8 @@ class FamilyService: Service(), LocationListener {
             (fix==null || location.accuracy <= (fix?.accuracy ?: Float.MAX_VALUE) ||
                 location.elapsedRealtimeNanos-(fix?.elapsedRealtimeNanos ?: 0L)>20000000000L)) fix=location
     }
+    // Required by LocationListener on Android 10.
+    @Deprecated("Provider status callbacks are no longer delivered on Android 10 and later")
     override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?) {}
     override fun onProviderEnabled(provider:String) {}
     override fun onProviderDisabled(provider:String) { if(fix?.provider==provider)fix=null }

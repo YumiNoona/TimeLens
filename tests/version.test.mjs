@@ -22,5 +22,14 @@ test('Android release metadata matches the app and its download page', () => {
   assert.ok(version && code);
   assert.ok(read('android/README.md').includes(`Version ${version} uses build code ${code}`));
   assert.ok(read('web/index.html').includes(`ANDROID · ${version}`));
+  const parent = read('android/parent/build.gradle.kts').match(/versionName = "(\d+\.\d+\.\d+)"/)?.[1];
+  assert.equal(parent, version);
+  for (const page of ['web/index.html', 'web/docs.html']) {
+    const html = read(page);
+    for (const [platform, app] of [['android', 'TimeLens'], ['parent', 'TimeJudge']]) {
+      assert.ok(html.includes(`href="/api/download?platform=${platform}">${app} ${version} APK`),
+        `${page} must link to the current ${app} APK`);
+    }
+  }
   assert.ok(read(`docs/releases/${version}-android.md`).includes(`TimeLens ${version}`));
 });

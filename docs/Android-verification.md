@@ -2,10 +2,12 @@
 
 ## 4.2.3 release checks
 
-- Android debug lint returned no issues in both apps. Core stays pinned for Android SDK 36 compatibility. The Drive folder identity and staged preference writes have narrow, documented exceptions. Kotlin still reports separate compiler warnings.
+- Android debug lint returned no issues in both apps. Core stays pinned for Android SDK 36 compatibility. The Drive folder identity and staged preference writes have narrow, documented exceptions. The follow-up cleanup compiled debug and release Kotlin for TimeLens, TimeJudge and TimeLens Personal without warnings.
 - The final Gradle build passed both release APK tasks, the Play bundle task and 54 local tests. The debug emulator checks reported OK for 56 TimeLens cases with PlatformIntegrationTest excluded and the managed-owner option off, and 7 TimeJudge cases.
 - Both production packages and certificates were verified against 4.2.2. Testing on the signed TimeLens build covered linking a disposable profile, a completed status command, cancelling a queued command without connectivity, observing the offline state, receiving one reconnect message, removing the profile and observing the phone stop sharing. No real family profile was changed.
 - All 14 Worker tests and 19 project JavaScript tests passed. Real calls, payments, GPS journeys and Google Drive account access remain outside this run.
+
+The public Android and parent download routes returned the signed 4.2.3 APKs. Their SHA-256 digests matched the release checksums. On the saved emulator, All permissions showed both “Allowed by Android” and “Exempt from Doze” after refreshing the page. Battery settings are specific to that installation.
 
 ## Previous debug run
 

@@ -44,7 +44,7 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
         val start = db.rawQuery("SELECT start FROM signals WHERE end=? AND app=? AND flags=? LIMIT 1", args).use {
             if (it.moveToFirst()) it.getLong(0) else row.start
         }
-        db.execSQL("INSERT OR REPLACE INTO signals VALUES(?,?,?,?)", arrayOf(start, row.end, row.app, row.flags))
+        db.execSQL("INSERT OR REPLACE INTO signals VALUES(?,?,?,?)", arrayOf<Any>(start, row.end, row.app, row.flags))
     }
 
     fun signals(from: Long, until: Long): List<Signal> = buildList {
@@ -59,7 +59,7 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
     }
 
     fun recordTap(at: Long, app: String) {
-        writableDatabase.execSQL("INSERT OR IGNORE INTO taps(at,app) VALUES(?,?)", arrayOf(at, app))
+        writableDatabase.execSQL("INSERT OR IGNORE INTO taps(at,app) VALUES(?,?)", arrayOf<Any>(at, app))
     }
 
     fun taps(from: Long, until: Long): List<Tap> = buildList {

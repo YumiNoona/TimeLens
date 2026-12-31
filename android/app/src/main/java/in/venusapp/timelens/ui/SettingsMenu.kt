@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,7 +23,7 @@ internal enum class SettingsPage(val title: String, val icon: ImageVector) {
     Reports("Daily reports", Icons.Outlined.InsertChartOutlined),
     Appearance("Appearance", Icons.Outlined.Palette),
     Goals("Daily goals", Icons.Outlined.Flag),
-    Telegram("Connect Telegram", Icons.Outlined.Send),
+    Telegram("Connect Telegram", Icons.AutoMirrored.Outlined.Send),
     Judge("Connect TimeJudge", Icons.Outlined.People),
     Family("Sharing controls", Icons.Outlined.Tune),
     Access("All permissions", Icons.Outlined.VerifiedUser),

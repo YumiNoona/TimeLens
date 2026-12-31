@@ -175,7 +175,7 @@ internal class HistoryBackup(private val context: Context) {
                                         val done = if (data.readBoolean()) 1 else 0
                                         require(start >= 0 && end in start..until)
                                         if (end >= from) db.execSQL("INSERT INTO focus_sessions(start,end,completed) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM focus_sessions WHERE start=? AND end=?)",
-                                            arrayOf(start, end, done, start, end))
+                                            arrayOf<Any>(start, end, done, start, end))
                                     }
                                     6 -> {
                                         val start = data.readLong()

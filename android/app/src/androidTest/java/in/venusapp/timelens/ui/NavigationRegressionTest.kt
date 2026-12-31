@@ -43,7 +43,7 @@ class NavigationRegressionTest {
     @Test
     fun settingToggleKeepsPageSectionAndScrollAcrossRefresh() {
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithTag("switch-24-hour clock").performScrollTo()
         val before = scroll(4)
         compose.onNodeWithTag("switch-24-hour clock").performClick()
@@ -68,7 +68,7 @@ class NavigationRegressionTest {
     @Test
     fun topBarThemeTogglePersistsWithoutDuplicateAppearanceControls() {
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Appearance").performScrollTo().performClick()
         compose.onNodeWithText("Follow system").assertDoesNotExist()
         compose.onNodeWithText("Light").assertDoesNotExist()
         compose.onNodeWithText("Dark").assertDoesNotExist()

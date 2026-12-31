@@ -34,7 +34,7 @@ class RemovalProtection(private val context: Context) {
 
     @androidx.annotation.RequiresApi(30)
     fun protectClock(enabled: Boolean) {
-        check(manager.isDeviceOwnerApp(context.packageName) && android.os.Build.VERSION.SDK_INT >= 30)
+        check(manager.isDeviceOwnerApp(context.packageName))
         val key = android.os.UserManager.DISALLOW_CONFIG_DATE_TIME
         if (enabled) {
             manager.setAutoTimeEnabled(admin, true)

@@ -1,0 +1,17 @@
+<resources>
+    <string name="incorrect_pin">Incorrect PIN</string>
+    <string name="pin_wait">Too many attempts. Please wait a minute.</string>
+    <string name="minutes_used">%1$d of 120 min used</string>
+    <string name="widget_tl_balance_3">PHONE LIMIT</string>
+    <string name="widget_tl_balance_4">0:58:00</string>
+    <string name="widget_tl_balance_5">62 of 120 min used</string>
+    <string name="widget_tl_break_6">TAKE A BREAK</string>
+    <string name="widget_tl_break_7">Look away</string>
+    <string name="widget_tl_break_8">Rest your eyes for 20 seconds.</string>
+    <string name="widget_tl_quote_9">DAILY NOTE</string>
+    <string name="widget_tl_quote_10">Make space for quiet.</string>
+    <string name="widget_tl_quote_11">A thought for today</string>
+    <string name="widget_tl_usage_12">SCREEN TIME</string>
+    <string name="widget_tl_usage_13">1h 42m</string>
+    <string name="widget_tl_usage_14">18 visits  ·  7 apps</string>
+</resources>

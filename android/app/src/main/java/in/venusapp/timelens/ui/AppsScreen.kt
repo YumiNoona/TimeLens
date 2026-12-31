@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -390,7 +392,7 @@ internal fun AppCard(app: AppUsage, model: AppModel) {
                                 context.startActivity(
                                     Intent(
                                         Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:${app.app}"),
+                                        "package:${app.app}".toUri(),
                                     )
                                 )
                             }

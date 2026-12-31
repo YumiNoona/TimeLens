@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.content.edit
+
 import android.app.role.RoleManager
 import android.Manifest
 import android.content.pm.PackageManager
@@ -186,7 +188,7 @@ import kotlinx.coroutines.delay
     var granted by remember {mutableStateOf(c.canReadCalls())}
     fun save(value:Boolean){
         reports=value
-        cfg.store.edit().putBoolean("reports",value).apply()
+        cfg.store.edit { putBoolean("reports",value) }
     }
     SettingsGroup("Call analytics"){
         SettingSwitch("Include calls","Time, result, seconds and last four digits",reports){value->

@@ -1,5 +1,9 @@
 package family
 
+import family.stagedEditor
+
+import androidx.core.content.edit
+
 import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
@@ -22,9 +26,11 @@ internal fun Context.permitsAlerts():Boolean {
 }
 internal fun Context.monitor(enabled:Boolean) {
     val intent=Intent(this,PlaceService::class.java)
-    profiles().edit().putBoolean("alerts",enabled).commit()
-    if(!enabled)profiles().edit().remove("watchAll").apply()
-    if(enabled)runCatching {startForegroundService(intent)}.onFailure { profiles().edit().putBoolean("alerts",false).apply() }
+    profiles().edit(commit = true) {
+        putBoolean("alerts",enabled)
+        if(!enabled)remove("watchAll")
+    }
+    if(enabled)runCatching {startForegroundService(intent)}.onFailure { profiles().edit { putBoolean("alerts",false) } }
     else stopService(intent)
 }
 
@@ -44,7 +50,7 @@ internal object PlaceBook {
     @Synchronized fun save(pair:SharedPreferences,place:JSONObject,remove:Boolean=false){
         val list=all(pair).filterNot { it.getString("name").equals(place.getString("name"),true) }.toMutableList()
         if(!remove)list.add(place)
-        pair.edit().putString("places",JSONArray(list).toString()).apply()
+        pair.edit { putString("places",JSONArray(list).toString()) }
     }
     fun message(s:SharedPreferences,at:Long,background:Boolean):JSONObject {
         val cmd=s.getString("pending",null)?.let(::JSONObject)
@@ -57,7 +63,7 @@ internal object PlaceBook {
         val s=c.pair(id)
         if(s.getString("secret",null)!=key || data.optLong("at") !in now-120000..now+90000 ||
             data.optLong("at")<=s.getLong("processed",0L))return
-        val edit=s.edit().putLong("processed",data.getLong("at"))
+        val edit=s.stagedEditor().putLong("processed",data.getLong("at"))
         val cutoff=s.getLong("clearBefore",0L)
         val db=Tracks.get(c)
         db.migrate(id,s,now)
@@ -122,7 +128,7 @@ class PlaceService:Service() {
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop" || !permitsAlerts() || !profiles().getBoolean("alerts",false)){
-            profiles().edit().putBoolean("alerts",false).apply()
+            profiles().edit { putBoolean("alerts",false) }
             stopSelf()
             return START_NOT_STICKY
         }

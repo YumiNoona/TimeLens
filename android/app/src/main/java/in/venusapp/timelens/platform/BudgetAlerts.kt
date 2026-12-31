@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.platform
 
+import androidx.core.content.edit
+
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
@@ -39,7 +41,7 @@ internal object BudgetAlerts {
                 val label=if(threshold%60==0)"${threshold/60} h" else "$threshold min"
                 BackgroundTasks.notify(context,"$label left",rule.name.ifBlank { if(rule.phone)"Phone" else "App group" },
                     key.hashCode(),id)
-                state.edit().putLong("${rule.id}/$threshold",start).apply()
+                state.edit { putLong("${rule.id}/$threshold",start) }
             }
             for(t in rule.alertMinutes){
                 val delta=left-t*60000L

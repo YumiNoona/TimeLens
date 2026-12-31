@@ -1,5 +1,8 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -22,14 +25,14 @@ internal class DailyReports(context: Context) {
     val next get() = store.getString("next", null)?.let(LocalDate::parse)
 
     fun setFormat(value: ReportFormat) {
-        store.edit().putString("format", value.name).apply()
+        store.edit { putString("format", value.name) }
     }
 
     fun setEnabled(value: Boolean) {
         require(!value || folder != null)
-        store.edit().putBoolean("enabled", value)
+        store.edit { putBoolean("enabled", value)
             .putString("next", if (value) LocalDate.now().toString() else null)
-            .remove("error").apply()
+            .remove("error") }
         BackgroundTasks.setup(app)
     }
 
@@ -42,11 +45,11 @@ internal class DailyReports(context: Context) {
             resolver.takePersistableUriPermission(uri, flags)
         }
         if (old != uri) {
-            store.edit().putString("folder", uri?.toString()).remove("lastFile").remove("lastUri")
-                .remove("error").remove("next").putBoolean("enabled", false).apply()
+            store.edit { putString("folder", uri?.toString()).remove("lastFile").remove("lastUri")
+                .remove("error").remove("next").putBoolean("enabled", false) }
             if (old != null) runCatching { resolver.releasePersistableUriPermission(old, flags) }
             BackgroundTasks.setup(app)
-        } else store.edit().remove("error").apply()
+        } else store.edit { remove("error") }
     }
 
     // JobScheduler and a foreground resume can race. Only advance after a successful close.
@@ -70,17 +73,18 @@ internal class DailyReports(context: Context) {
                         if (tree != folder || (!manual && (!enabled || type != format))) return
                         val (file, uri) = write(tree, "TimeLens-${date}.${type.extension}", type, content)
                         if (tree != folder) return
-                        val edit = store.edit().putString("lastFile", file).putString("lastUri", uri.toString()).remove("error")
-                        if (enabled && (!manual || next == date)) {
-                            edit.putString("next", date.plusDays(1).toString())
-                        }
-                        check(edit.commit())
+                        check(store.commitChecked {
+                            putString("lastFile", file).putString("lastUri", uri.toString()).remove("error")
+                            if (enabled && (!manual || next == date)) {
+                                putString("next", date.plusDays(1).toString())
+                            }
+                        })
                     }
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                if (tree == folder) store.edit().putString("error",
-                    "Couldn’t save the report. Check storage space or select the folder again.").apply()
+                if (tree == folder) store.edit { putString("error",
+                    "Couldn’t save the report. Check storage space or select the folder again.") }
             }
         }
     }

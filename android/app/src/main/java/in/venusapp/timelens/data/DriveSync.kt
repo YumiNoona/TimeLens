@@ -1,5 +1,10 @@
 package `in`.venusapp.timelens.data
 
+import family.stagedEditor
+
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.Context
 import android.net.Uri
 import android.provider.Settings
@@ -20,10 +25,12 @@ import org.json.JSONObject
 import `in`.venusapp.timelens.platform.BackgroundTasks
 
 /** All calls are made on IO. No Google credential is persisted by TimeLens. */
+// Keep the existing app-signature + user scoped ID for restore after reinstall.
+// Only the per-Drive-owner digest is sent to Drive, never the underlying Android ID.
 internal class DriveSync(
     context: Context,
     private val testStorage: DriveStorage? = null,
-    private val deviceId: String? = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID),
+    @Suppress("HardwareIds") private val deviceId: String? = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID),
     stateName: String = "drive_sync",
 ) {
     private val app = context.applicationContext
@@ -63,7 +70,7 @@ internal class DriveSync(
     fun rename(name: String) = synchronized(lock) {
         val api = checkedFiles()
         val folder = deviceFolder(api, state.getString("account", null)!!, name, rename = true)
-        check(rememberFolder(state.edit(), folder).commit())
+        check(state.commitChecked { rememberFolder(this, folder) })
     }
 
     private fun token(): String {
@@ -78,7 +85,7 @@ internal class DriveSync(
         val folder = deviceFolder(api, owner, name)
         val existing = api.find(folder.id, "history")
         val same = owner == state.getString("account", null) && folder.id == state.getString("folder", null)
-        val edit = state.edit()
+        val edit = state.stagedEditor()
         if (!same) edit.clear().putString("next", LocalDate.now().minusDays(1).toString())
         check(rememberFolder(edit, folder).putString("account", owner)
             .putString("name", user.optString("emailAddress", "Google Drive"))
@@ -88,7 +95,7 @@ internal class DriveSync(
     }
 
     fun disconnect() = synchronized(lock) {
-        check(state.edit().clear().commit())
+        check(state.commitChecked { clear() })
         BackgroundTasks.setup(app)
     }
 
@@ -103,8 +110,7 @@ internal class DriveSync(
         if (folder.id != state.getString("folder", null)) {
             // Older single-device builds used flat files. Leave those intact and never adopt
             // another installation's file based solely on the Google account.
-            check(rememberFolder(state.edit(), folder).remove("file").remove("last")
-                .remove("report").commit())
+            check(state.commitChecked { rememberFolder(this, folder).remove("file").remove("last").remove("report") })
         }
         return folder.id
     }
@@ -116,7 +122,7 @@ internal class DriveSync(
         try {
             api.download(id, file)
             file.inputStream().use { HistoryBackup(app).restoreStream(it, Preferences(app)) }
-            check(state.edit().putString("file",id).remove("restore").remove("error").commit())
+            check(state.commitChecked { putString("file",id).remove("restore").remove("error") })
         } finally { file.delete() }
     }
 
@@ -132,7 +138,7 @@ internal class DriveSync(
             val parent = currentFolder(api)
             val old = api.find(parent, "history")
             if (old != null && old != state.getString("file",null)) {
-                state.edit().putBoolean("restore", true).apply()
+                state.edit { putBoolean("restore", true) }
                 return@synchronized
             }
             val file = File.createTempFile("drive", ".tmp", app.cacheDir)
@@ -141,7 +147,7 @@ internal class DriveSync(
                     usage.forceArchive()
                     file.outputStream().use { HistoryBackup(app).write(it, prefs) }
                     val saved = api.upload(parent, "history","TimeLens-history.gz","application/gzip",file,old)
-                    check(state.edit().putString("file",saved).putLong("last",now).commit())
+                    check(state.commitChecked { putString("file",saved).putLong("last",now) })
                     val months = mutableMapOf<String, String>()
                     for (date in dates) {
                         val month = java.time.YearMonth.from(date).toString()
@@ -157,15 +163,16 @@ internal class DriveSync(
                             file.outputStream().use { ExcelReport.write(report, it) }
                             api.upload(dayId, key, "TimeLens-$date.xlsx", ExcelReport.MIME, file, null)
                         }
-                        val edit = state.edit().putString("report",date.toString())
-                        edit.putString("next",date.plusDays(1).toString())
-                        check(edit.commit())
+                        check(state.commitChecked {
+                            putString("report",date.toString())
+                            putString("next",date.plusDays(1).toString())
+                        })
                     }
-                    state.edit().remove("error").apply()
+                    state.edit { remove("error") }
                 }
             } finally { file.delete() }
         } catch (e: Exception) {
-            state.edit().putString("error","Sync incomplete. Check connectivity, Drive storage and account access.").apply()
+            state.edit { putString("error","Sync incomplete. Check connectivity, Drive storage and account access.") }
             throw e
         }
     }

@@ -13,11 +13,12 @@ android {
     compileSdk = 36
     sourceSets["main"].res.srcDir("../brand/res")
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.veilafk.timelens.parent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40202
-        versionName = "4.2.2"
+        versionCode = 40203
+        versionName = "4.2.3"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")
     sourceSets["main"].java.srcDir("../common-ui")
@@ -45,8 +46,16 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    // Newer Core needs compile SDK 37 and AGP 9.1.
+    //noinspection GradleDependency
+    implementation("androidx.core:core-ktx:1.17.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation(platform("androidx.compose:compose-bom:${project.property("composeBom")}"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
-    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
-    implementation("androidx.activity:activity-compose:1.12.4")
+    implementation(platform("androidx.compose:compose-bom:${project.property("composeBom")}"))
+    implementation("androidx.activity:activity-compose:${project.property("activityCompose")}")
     implementation("androidx.compose.material3:material3")
 }

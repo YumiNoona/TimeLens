@@ -21,10 +21,10 @@ class UiCleanupTest {
             compose.waitUntil(15_000) {
                 !model.state.value.loading && model.state.value.day != null
             }
-            compose.onNodeWithText("Own your attention.").assertExists()
+            compose.onNodeWithTag("page-0").assertIsDisplayed()
             compose.onNodeWithContentDescription("Customize dashboard").assertDoesNotExist()
             compose.onNodeWithContentDescription("Settings", useUnmergedTree = true).performClick()
-            compose.onNodeWithText("Appearance").performClick()
+            compose.onNodeWithText("Appearance").performScrollTo().performClick()
             listOf("Follow system", "Light", "Dark", "Independent. Private. Local.").forEach {
                 compose.onNodeWithText(it).assertDoesNotExist()
             }
@@ -56,6 +56,7 @@ class UiCleanupTest {
             compose.onNodeWithText("Web").assertIsDisplayed()
             compose.onNodeWithContentDescription("Block activity").performClick().assertIsSelected()
             compose.onNodeWithTag("page-3").assertExists()
+            compose.onNodeWithContentDescription("Block settings").performClick().assertIsSelected()
             compose.onNodeWithTag("switch-Blocking").assertIsOff().performClick()
             if (!`in`.venusapp.timelens.platform.AppBlockService.connected)
                 compose.onNodeWithText("Enable app blocking?").assertIsDisplayed()

@@ -1,4 +1,4 @@
-# TimeLens and TimeJudge 4.2.2
+# TimeLens and TimeJudge 4.2.3
 
 Install **TimeLens-Android.apk** on each supervised Android phone. Install **TimeJudge.apk** on your own Android phone. Use one profile per device. Both apps work on Android 10 or newer. The family connection does not require Google accounts, Family Link or WhatsApp.
 

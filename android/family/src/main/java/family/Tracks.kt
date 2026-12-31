@@ -1,5 +1,9 @@
 package family
 
+import androidx.core.database.sqlite.transaction
+
+import androidx.core.content.edit
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.database.sqlite.SQLiteDatabase
@@ -51,17 +55,15 @@ class Tracks private constructor(c:Context): SQLiteOpenHelper(c,"routes.db",null
             pruned=now
         }
         if(points.isEmpty())return
-        db.beginTransaction()
-        try{
+        db.transaction {
             for(p in points)if(p.at in now-KEEP..now+60000)
                 db.execSQL("INSERT OR IGNORE INTO route VALUES(?,?,?,?,?)",arrayOf<Any>(id,p.at,p.lat,p.lon,p.accuracy))
-            db.setTransactionSuccessful()
-        }finally{db.endTransaction()}
+        }
     }
     fun migrate(id:String,s:SharedPreferences,now:Long){
         s.getString("trail",null)?.let {
             save(id,Trail.read(JSONArray(it),now),now)
-            s.edit().remove("trail").apply()
+            s.edit { remove("trail") }
         }
     }
     fun read(id:String,from:Long,end:Long,limit:Int=4000,reverse:Boolean=false):List<Position> {

@@ -1,5 +1,8 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -54,12 +57,12 @@ internal fun FamilySettings(model:AppModel, page:SettingsPage, open:(SettingsPag
     }
     fun stop(unpair:Boolean) {
         val secret=store.getString("secret",null)
-        store.edit().remove("resume").remove("trail").commit()
+        store.edit(commit = true) { remove("resume").remove("trail") }
         family.Tracks.get(c).clear("self")
         c.stopService(Intent(c,FamilyService::class.java))
         locate=false
         if(unpair) {
-            synchronized(Relay){store.edit().clear().commit()}
+            synchronized(Relay){store.edit(commit = true) { clear() }}
             AppBlockService.changed(c)
             model.refresh(force=true)
             notice="Disconnected. Daily limits already applied stay on this phone."
@@ -90,9 +93,10 @@ internal fun FamilySettings(model:AppModel, page:SettingsPage, open:(SettingsPag
         if(!addJudge) {
             SettingSwitch("Let a parent pause apps","Up to 2 hours. Calls and safety apps stay available.",allowLock) {
                 allowLock=it
-                val edit=store.edit().putBoolean("allowLock",it)
-                if(!it)edit.remove("familyLock")
-                edit.apply()
+                store.edit {
+                    putBoolean("allowLock",it)
+                    if(!it) remove("familyLock")
+                }
                 AppBlockService.changed(c)
             }
         }
@@ -174,10 +178,10 @@ internal fun FamilySettings(model:AppModel, page:SettingsPage, open:(SettingsPag
                 if(!ready){
                     val verified=requireNotNull(proposal)
                     check(System.currentTimeMillis()<verified.until)
-                    check(store.edit().putString("secret",verified.secret).remove("invite").remove("private").remove("public").commit())
+                    check(store.commitChecked { putString("secret",verified.secret).remove("invite").remove("private").remove("public") })
                     proposal=null
                 }
-                store.edit().putString("status","Connecting…").apply()
+                store.edit { putString("status","Connecting…") }
                 c.startForegroundService(Intent(c,FamilyService::class.java).setAction("start").putExtra("location",locate).putExtra("resume",locate && resume))
                 code=""
                 if (addJudge) open(SettingsPage.Family)

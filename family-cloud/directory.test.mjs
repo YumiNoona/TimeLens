@@ -132,3 +132,32 @@ test('map shortcut only uses approved coordinates, and breaks are explicit',()=>
   assert.ok(!map('Location off').some(b=>b.url))
   assert.ok(map('±5 m · https://maps.google.com/?q=37.42,-122.08').some(b=>b.url))
 })
+
+test('disconnect is scoped, expires and works for an offline second phone',()=>{
+  const {chat,pair,device,advance}=fixture()
+  for(const owner of ['11','22'])for(const key of ['a','b'])pair(owner,owner+key)
+  const prompt=chat('11','/REMOVE@TimeLensFamilyBot #2')
+  const action=prompt.keyboard.inline_keyboard[0][0].callback_data
+  assert.ok(action.length<=64)
+  assert.match(chat('22',action).text,/expired/)
+  advance(180001)
+  assert.match(chat('11',action).text,/expired/)
+  const fresh=chat('11','/unlink 2').keyboard.inline_keyboard[0][0].callback_data
+  assert.match(chat('11',fresh).text,/Disconnected/)
+  assert.equal(device('11b','poll').removed,true)
+  for(const key of ['11a','22a','22b'])assert.equal(device(key,'poll').connected,true)
+})
+
+test('disconnect menu reaches devices beyond the first page',()=>{
+  const {chat,pair,advance}=fixture()
+  for(let i=1;i<=11;i++){
+    advance(61000)
+    pair('11','token'+i,'Phone '+i)
+  }
+  const buttons=card=>card.keyboard.inline_keyboard.flat()
+  const first=chat('11','/remove')
+  const next=buttons(first).find(b=>b.text.includes('Next'))
+  const last=chat('11',next.callback_data)
+  assert.equal(buttons(last)[0].callback_data,'/unpair 11')
+  assert.ok(buttons(last).some(b=>b.text.includes('Previous')))
+})

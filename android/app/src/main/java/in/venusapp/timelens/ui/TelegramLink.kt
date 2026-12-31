@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.content.edit
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -26,7 +28,7 @@ import kotlinx.coroutines.*
     val left=(s.getLong("expires",0)-now)/1000
     fun change(next:Set<String>){
         rights=next
-        if(cloud.connected)s.edit().putStringSet("rights",rights.toSet()).apply()
+        if(cloud.connected)s.edit { putStringSet("rights",rights.toSet()) }
     }
     fun submit(confirm:Boolean){
         if(busy)return

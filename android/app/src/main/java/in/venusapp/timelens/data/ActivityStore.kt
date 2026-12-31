@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.database.sqlite.transaction
+
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -90,8 +92,7 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
                 sessions.all { it.start >= from && it.end <= until && it.end > it.start }
         )
         val db = writableDatabase
-        db.beginTransaction()
-        try {
+        db.transaction {
             val edges = mutableListOf<Session>()
             db.rawQuery(
                     "SELECT app,start,end FROM sessions WHERE end > ? AND start < ?",
@@ -120,9 +121,6 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
                     }
                 db.insertWithOnConflict("sessions", null, row, SQLiteDatabase.CONFLICT_REPLACE)
             }
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
         }
     }
 
@@ -168,12 +166,8 @@ class ActivityStore(context: Context) : SQLiteOpenHelper(context, "activity.db",
     }
 
     fun restore(rows: List<Session>) {
-        writableDatabase.beginTransaction()
-        try {
+        writableDatabase.transaction {
             rows.forEach { replaceRange(it.start, it.end, listOf(it)) }
-            writableDatabase.setTransactionSuccessful()
-        } finally {
-            writableDatabase.endTransaction()
         }
     }
 

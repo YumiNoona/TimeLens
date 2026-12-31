@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.content.edit
+
 import android.content.Context
 import `in`.venusapp.timelens.domain.Session
 import org.json.JSONArray
@@ -34,7 +36,7 @@ internal object PlaybackHistory {
         playing.forEach { live[it] = now }
         val json = JSONArray()
         saved.forEach { json.put(JSONArray().put(it.app).put(it.start).put(it.end)) }
-        store(c).edit().putString("rows", json.toString()).apply()
+        store(c).edit { putString("rows", json.toString()) }
     }
 
     @Synchronized fun read(c: Context, from: Long, now: Long) =

@@ -1,5 +1,8 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -54,15 +57,15 @@ internal class OnlineBackup(context: Context,
         requirePrivate(repo, credential)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
         val encrypted = Base64.encodeToString(cipher.iv + cipher.doFinal(credential.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-        check(store.edit().putString("repository", repo).putString("credential", encrypted)
+        check(store.commitChecked { putString("repository", repo).putString("credential", encrypted)
             .putString("device", UUID.randomUUID().toString())
             .putString("next", LocalDate.now().toString()).putBoolean("enabled", true)
-            .remove("error").remove("last").commit())
+            .remove("error").remove("last") })
         BackgroundTasks.setup(app)
     }
 
     suspend fun disconnect() = mutex.withLock {
-        check(store.edit().clear().commit())
+        check(store.commitChecked { clear() })
         BackgroundTasks.setup(app)
     }
 
@@ -87,15 +90,16 @@ internal class OnlineBackup(context: Context,
                     existing?.optString("sha")?.takeIf { it.isNotEmpty() }?.let { body.put("sha", it) }
                     currentCoroutineContext().ensureActive()
                     request("PUT", "repos/$repo/contents/$path", credential, body)
-                    val edit = store.edit().putString("last", date.toString()).remove("error")
-                    if (!manual || store.getString("next", null) == date.toString())
-                        edit.putString("next", date.plusDays(1).toString())
-                    check(edit.commit())
+                    check(store.commitChecked {
+                        putString("last", date.toString()).remove("error")
+                        if (!manual || store.getString("next", null) == date.toString())
+                            putString("next", date.plusDays(1).toString())
+                    })
                 }
             }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            store.edit().putString("error", e.message ?: "Backup failed. Check your connection and token.").apply()
+            store.edit { putString("error", e.message ?: "Backup failed. Check your connection and token.") }
         }
     }
 

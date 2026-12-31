@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.platform
 
+import androidx.core.content.edit
+
 import android.app.PendingIntent
 import android.appwidget.*
 import android.content.*
@@ -20,7 +22,7 @@ open class LensTile: AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == "timelens.nextBreak" && this is BreakTile) {
             val prefs = context.getSharedPreferences("break_widget", Context.MODE_PRIVATE)
-            prefs.edit().putInt("offset", (prefs.getInt("offset", 0) + 1) % breaks.size).apply()
+            prefs.edit { putInt("offset", (prefs.getInt("offset", 0) + 1) % breaks.size) }
             onUpdate(context, AppWidgetManager.getInstance(context), intArrayOf())
         } else super.onReceive(context, intent)
     }

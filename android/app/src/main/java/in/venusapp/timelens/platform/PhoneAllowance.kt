@@ -109,7 +109,12 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
     private fun show(expand:Boolean) {
         dismiss()
         if(paymentVisible || !service.interactive()) return
-        val box=LinearLayout(service).apply {
+        val box=object : LinearLayout(service) {
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (expand && event.action == MotionEvent.ACTION_OUTSIDE) post { if (view === this) show(false) }
+                return super.dispatchTouchEvent(event)
+            }
+        }.apply {
             orientation=LinearLayout.VERTICAL
             gravity=Gravity.CENTER
             background=panel(Color.rgb(23,32,45))
@@ -161,10 +166,6 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply {
             gravity=Gravity.END or Gravity.CENTER_VERTICAL;y=-dp(96)
-        }
-        box.setOnTouchListener { _,e ->
-            if(expand && e.action==MotionEvent.ACTION_OUTSIDE) box.post { if(view===box)show(false) }
-            false
         }
         runCatching { wm.addView(box,params);view=box }.onFailure { dismiss() }
     }

@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.net.toUri
+
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationManager
@@ -33,7 +35,7 @@ internal fun PermissionSettings(model: AppModel,
             error = "Open Android Settings → Apps → TimeLens to manage this permission."
         }
     }
-    val packageUri = Uri.parse("package:${context.packageName}")
+    val packageUri = "package:${context.packageName}".toUri()
     val usage = remember(revision) { UsageRepository(context, model.preferences).use { it.hasAccess() } }
     val notification = remember(revision) { context.getSystemService(NotificationManager::class.java).areNotificationsEnabled() }
     val restricted = remember(revision) { context.getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted }

@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.graphics.createBitmap
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,7 +68,7 @@ private object AppIcons {
                 }
             runCatching {
                 val drawable = context.packageManager.getApplicationIcon(app)
-                val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+                val bitmap = createBitmap(128, 128)
                 drawable.setBounds(0, 0, 128, 128)
                 drawable.draw(android.graphics.Canvas(bitmap))
                 bitmap.asImageBitmap().also { cache.put(app, Entry(it, now)) }
@@ -91,7 +93,7 @@ internal fun timeLabel(ms: Long): String =
         )
 
 @Composable
-internal fun AppIcon(app: String, label: String, modifier: Modifier = Modifier.size(46.dp)) {
+internal fun AppIcon(app: String, label: String, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val gray = LocalDisplay.current.grayIcons
     val image by
@@ -102,7 +104,7 @@ internal fun AppIcon(app: String, label: String, modifier: Modifier = Modifier.s
                 }
         }
     Box(
-        modifier
+        modifier.size(46.dp)
             .clip(RoundedCornerShape(13.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,

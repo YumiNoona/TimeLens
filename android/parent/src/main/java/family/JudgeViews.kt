@@ -1,4 +1,8 @@
 package family
+
+import androidx.core.net.toUri
+
+import androidx.core.content.edit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -108,7 +112,7 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
 
 @Composable internal fun TelegramButton(){
     val c=LocalContext.current
-    TextButton({runCatching { c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://t.me/TimeLensFamilyBot"))) }},
+    TextButton({runCatching { c.startActivity(Intent(Intent.ACTION_VIEW,"https://t.me/TimeLensFamilyBot".toUri())) }},
         Modifier.fillMaxWidth()){Text("Open Telegram bot")}
 }
 
@@ -186,7 +190,7 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
     }
     pins.find { it.id==selected }?.let { pin ->
         val p=pin.position
-        TextButton({runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://maps.google.com/?q=${p.lat},${p.lon}")))}}){
+        TextButton({runCatching{c.startActivity(Intent(Intent.ACTION_VIEW,"https://maps.google.com/?q=${p.lat},${p.lon}".toUri()))}}){
             Text(PlaceBook.stamp(p.at)+" · Open in Google Maps ↗")
         }
     }
@@ -207,7 +211,7 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
     val c=LocalContext.current
     val settings=c.profiles()
     var error by remember {mutableStateOf(false)}
-    fun start(){settings.edit().putBoolean("watchAll",true).apply();c.monitor(true)}
+    fun start(){settings.edit { putBoolean("watchAll",true) };c.monitor(true)}
     val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){if(it)start() else error=true}
     val enabled=PlaceService.uiRunning.value && settings.getBoolean("watchAll",false)
     OutlinedCard {
@@ -232,6 +236,6 @@ internal val judgeScheme=darkColorScheme(primary=Ink,onPrimary=Color(0xff102252)
     var show by remember {mutableStateOf(s.getBoolean("mapTiles",false))}
     Row(verticalAlignment=Alignment.CenterVertically){
         Text("Load OpenStreetMap tiles automatically",Modifier.weight(1f))
-        Switch(show,{show=it;s.edit().putBoolean("mapTiles",it).apply()})
+        Switch(show,{show=it;s.edit { putBoolean("mapTiles",it) }})
     }
 }

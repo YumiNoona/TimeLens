@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.database.sqlite.transaction
+
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
@@ -33,8 +35,7 @@ class SiteStore(context: Context) : SQLiteOpenHelper(context, "web_history.db", 
         }
 
     private fun append(table: String, column: String, target: String, from: Long, until: Long) {
-        writableDatabase.beginTransaction()
-        try {
+        writableDatabase.transaction {
             val start =
                 readableDatabase
                     .rawQuery(
@@ -54,9 +55,6 @@ class SiteStore(context: Context) : SQLiteOpenHelper(context, "web_history.db", 
                 },
                 SQLiteDatabase.CONFLICT_REPLACE,
             )
-            writableDatabase.setTransactionSuccessful()
-        } finally {
-            writableDatabase.endTransaction()
         }
     }
 
@@ -106,13 +104,9 @@ class SiteStore(context: Context) : SQLiteOpenHelper(context, "web_history.db", 
 
     fun clearAll() =
         synchronized(lock) {
-            writableDatabase.beginTransaction()
-            try {
+            writableDatabase.transaction {
                 writableDatabase.delete("sites", null, null)
                 writableDatabase.delete("covered", null, null)
-                writableDatabase.setTransactionSuccessful()
-            } finally {
-                writableDatabase.endTransaction()
             }
         }
 

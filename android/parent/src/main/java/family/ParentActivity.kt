@@ -1,4 +1,8 @@
 package family
+
+import androidx.core.net.toUri
+
+import androidx.core.content.edit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
@@ -79,7 +83,7 @@ class ParentActivity:ComponentActivity(){
         importId=null
         if(id!=null && uri!=null) lifecycleScope.launch {
             runCatching { withContext(Dispatchers.IO){readSummary(uri)} }.onSuccess {
-                if(store.contains(id))store.edit().putString("report$id",it).apply()
+                if(store.contains(id))store.edit { putString("report$id",it) }
                 summaryRevision++
             }.onFailure { android.widget.Toast.makeText(this@ParentActivity,"Choose a TimeLens daily JSON report under 8 MB",android.widget.Toast.LENGTH_LONG).show() }
         }
@@ -95,7 +99,7 @@ class ParentActivity:ComponentActivity(){
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
-        getSharedPreferences("private_bot",0).edit().clear().apply()
+        getSharedPreferences("private_bot",0).edit { clear() }
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).isAppearanceLightStatusBars=false
         setContent {
@@ -152,7 +156,7 @@ class ParentActivity:ComponentActivity(){
                             val cmd=pending[id]
                             if(cmd!=null && at-cmd.getLong("at")>300000) {
                                 pending.remove(id)
-                                pair.edit().remove("pending").apply()
+                                pair.edit { remove("pending") }
                                 errors[id]="Change expired without confirmation. Check the limit before retrying."
                             }
                             val message=if(pendingPair)JSONObject().put("ready",pair.getLong("until",0)) else PlaceBook.message(pair,at,false)
@@ -167,7 +171,7 @@ class ParentActivity:ComponentActivity(){
                                     if(data.optLong("ack")<cmd.getLong("at"))
                                         errors[id]="Sharing restarted. Review the current limit and try again."
                                     pending.remove(id)
-                                    pair.edit().remove("pending").apply()
+                                    pair.edit { remove("pending") }
                                 }
                                 if(errors[id]=="Connection interrupted")errors.remove(id)
                             }
@@ -181,7 +185,7 @@ class ParentActivity:ComponentActivity(){
         val scroll=rememberScrollState()
         LaunchedEffect(section,selected){ scroll.scrollTo(0) }
         val connected=selected?.let { reports.containsKey(it) || device(it).contains("secret") }==true
-        val rail=androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=720 && connected
+        val rail=androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width >= with(androidx.compose.ui.platform.LocalDensity.current) { 720.dp.roundToPx() } && connected
         Row(Modifier.safeDrawingPadding().imePadding()){
         if(rail) JudgeTabs(section,true){section=it}
         Scaffold(Modifier.weight(1f),containerColor=Paper,
@@ -223,7 +227,7 @@ class ParentActivity:ComponentActivity(){
                     val candidate=pair.getString("candidate",null)
                     LaunchedEffect(seconds==0L){
                         if(seconds==0L && pair.getLong("until",0)<=System.currentTimeMillis() && !pair.contains("secret"))
-                            pair.edit().remove("private").remove("public").remove("candidate").remove("invite").apply()
+                            pair.edit { remove("private").remove("public").remove("candidate").remove("invite") }
                     }
                     PairingPanel(store.getString(id,"").orEmpty(),
                         candidate?.let(Wire::matchNumber) ?: pair.getString("invite","").orEmpty(),
@@ -234,7 +238,7 @@ class ParentActivity:ComponentActivity(){
                     if(pending.containsKey(id)) Text("Sending… Keep TimeJudge open.")
                     else if(report.optString("result").isNotBlank())Text("Last change · "+report.optString("result"))
                     Dashboard(report,now,pending.containsKey(id)){cmd ->
-                        pair.edit().putString("pending",cmd.toString()).apply()
+                        pair.edit { putString("pending",cmd.toString()) }
                         errors.remove(id)
                         pending[id]=cmd
                     }
@@ -261,9 +265,9 @@ class ParentActivity:ComponentActivity(){
                     Text("Use a folder privately shared with your account. Keep full backups private.")
                     OutlinedTextField(link,{link=it.trim().take(512)},label={Text("Google Drive folder")},maxLines=2)
                     TextButton({
-                        val uri=Uri.parse(link)
+                        val uri=link.toUri()
                         if(uri.scheme=="https" && uri.host=="drive.google.com" && uri.path.orEmpty().contains("/folders/")){
-                            store.edit().putString("link$id",link).apply()
+                            store.edit { putString("link$id",link) }
                             runCatching {startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure { errors[id]="Unable to open Drive" }
                         }else errors[id]="Use a Google Drive folder link"
                     }){Text("Save and open folder")}
@@ -274,10 +278,10 @@ class ParentActivity:ComponentActivity(){
                     text={Text("Stop sharing in TimeLens too. Existing limits stay in place.")},
                     confirmButton={TextButton({
                         val secret=pair.getString("secret",null)
-                        synchronized(PlaceBook){ Tracks.get(this@ParentActivity).forget(id); synchronized(Relay){pair.edit().clear().commit()} }
+                        synchronized(PlaceBook){ Tracks.get(this@ParentActivity).forget(id); synchronized(Relay){pair.edit(commit = true) { clear() }} }
                         if(secret!=null)scope.launch(Dispatchers.IO){runCatching {Relay.exchange(secret,true,null,true)}}
-                        store.edit().remove(id).remove("report$id").remove("link$id")
-                            .putStringSet("children",profiles.toSet()-id).apply()
+                        store.edit { remove(id).remove("report$id").remove("link$id")
+                            .putStringSet("children",profiles.toSet()-id) }
                         profiles=ids()
                         if(profiles.isEmpty())monitor(false)
                         selected=profiles.firstOrNull()
@@ -294,7 +298,7 @@ class ParentActivity:ComponentActivity(){
             confirmButton={TextButton({
                 val id=UUID.randomUUID().toString()
                 Relay.begin(device(id))
-                store.edit().putString(id,label.trim()).putStringSet("children",profiles.toSet()+id).apply()
+                store.edit { putString(id,label.trim()).putStringSet("children",profiles.toSet()+id) }
                 selected=id
                 section=0
                 profiles=ids()

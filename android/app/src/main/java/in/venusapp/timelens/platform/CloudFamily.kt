@@ -1,5 +1,10 @@
 package `in`.venusapp.timelens.platform
 
+import family.stagedEditor
+
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.Context
 import android.os.SystemClock
 import android.location.Location
@@ -42,21 +47,21 @@ internal class CloudFamily(private val context:Context) {
         val token=ByteArray(32).also(SecureRandom()::nextBytes).joinToString(""){"%02x".format(it.toInt() and 255)}
         val started=System.currentTimeMillis()
         val reply=request(token,"invite",JSONObject().put("label",label))
-        if(reply.has("code"))store.edit().clear().putString("draft",token).putString("label",label)
-            .putString("code",reply.getString("code")).putLong("expires",started+180000L).commit()
+        if(reply.has("code"))store.edit(commit = true) { clear().putString("draft",token).putString("label",label)
+            .putString("code",reply.getString("code")).putLong("expires",started+180000L) }
         return reply
     }
     fun confirm(proof:String,rights:Set<String>):JSONObject {
         val token=requireNotNull(store.getString("draft",null))
         val reply=request(token,"confirm",JSONObject().put("proof",proof))
         if(reply.optBoolean("connected") && store.getString("draft",null)==token)
-            check(store.edit().putString("token",token).putStringSet("rights",rights.toSet())
-                .remove("draft").remove("code").remove("expires").commit())
+            check(store.commitChecked { putString("token",token).putStringSet("rights",rights.toSet())
+                .remove("draft").remove("code").remove("expires") })
         return reply
     }
     fun disconnect(){
         val token=store.getString("token",null) ?: store.getString("draft",null)
-        synchronized(Relay){store.edit().clear().commit()}
+        synchronized(Relay){store.edit(commit = true) { clear() }}
         if(token!=null)CoroutineScope(Dispatchers.IO).launch{runCatching{request(token,"unlink")}}
     }
     suspend fun listen(location:suspend ()->Location?){
@@ -68,11 +73,11 @@ internal class CloudFamily(private val context:Context) {
                 currentCoroutineContext().ensureActive()
                 if(token!=store.getString("token",null))continue
                 if(packet.optBoolean("removed")){
-                    store.edit().clear().commit()
+                    store.edit(commit = true) { clear() }
                     return
                 }
                 check(packet.optBoolean("connected"))
-                store.edit().putString("status","Listening").apply()
+                store.edit { putString("status","Listening") }
                 packet.optJSONObject("command")?.let { cmd->
                     val id=cmd.getString("id")
                     val verb=cmd.getString("verb")
@@ -87,7 +92,7 @@ internal class CloudFamily(private val context:Context) {
                         else {
                             val text=answer(cmd,verb,point)
                             // Retain a receipt for retries, never persist a location response.
-                            if(verb in changes)check(store.edit().putString("last",id).putString("result",text).commit())
+                            if(verb in changes)check(store.commitChecked { putString("last",id).putString("result",text) })
                             text
                         }
                     }
@@ -98,7 +103,7 @@ internal class CloudFamily(private val context:Context) {
                     wait=3000
                 }
             }catch(e:CancellationException){throw e}
-            catch(_:Exception){store.edit().putString("status","Offline · Retrying").apply()}
+            catch(_:Exception){store.edit { putString("status","Offline · Retrying") }}
             delay(wait)
         }
     }
@@ -150,7 +155,7 @@ internal class CloudFamily(private val context:Context) {
             val rules=prefs.effectiveBudgets.take(24)
             if(rules.isEmpty())return if("control" in store.getStringSet("rights",emptySet()).orEmpty())"No rules saved." else "No limits yet. Change time limits is off in Telegram access."
             val used=UsageRepository(context,prefs).use { it.budgetUsage(rules,now) }
-            store.edit().putString("list",org.json.JSONArray(rules.map {it.id}).toString()).putLong("seen",now).commit()
+            store.edit(commit = true) { putString("list",org.json.JSONArray(rules.map {it.id}).toString()).putLong("seen",now) }
             return "Rules\n"+rules.mapIndexed{i,b->
                 val status=when{
                     !b.enabled->"paused"
@@ -161,7 +166,7 @@ internal class CloudFamily(private val context:Context) {
             }.joinToString("\n")
         }
         if(verb !in changes || System.currentTimeMillis()>=cmd.getLong("until"))return "Request expired."
-        val edit=family.edit()
+        val edit=family.stagedEditor()
         val value=cmd.optInt("value",0)
         val result=when(verb){
             "phone"->{

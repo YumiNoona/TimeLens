@@ -1,6 +1,8 @@
 @file:Suppress("DEPRECATION")
 package `in`.venusapp.timelens.platform
 
+import androidx.core.net.toUri
+
 import android.app.*
 import android.content.Intent
 import android.graphics.Color
@@ -102,7 +104,7 @@ class CallService:InCallService(){
         if(ringing)builder.setFullScreenIntent(open,true)
         if(android.os.Build.VERSION.SDK_INT>=31) {
             fun action(label:String)=PendingIntent.getBroadcast(this,0,Intent(this,CallButton::class.java)
-                .setAction(label).setData(android.net.Uri.parse("timelens:${tracked.keys.first().hashCode()}")),PendingIntent.FLAG_IMMUTABLE)
+                .setAction(label).setData("timelens:${tracked.keys.first().hashCode()}".toUri()),PendingIntent.FLAG_IMMUTABLE)
             val person=Person.Builder().setName(if(ringing)"Incoming call" else "Phone call").setImportant(true).build()
             builder.setStyle(if(ringing) Notification.CallStyle.forIncomingCall(person,action("decline"),action("answer"))
                 else Notification.CallStyle.forOngoingCall(person,action("end")))

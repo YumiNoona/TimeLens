@@ -1,5 +1,8 @@
 package family
 
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.SharedPreferences
 import org.json.JSONObject
 import java.net.URL
@@ -35,9 +38,9 @@ object Relay {
     @Synchronized fun begin(store:SharedPreferences, code:String=Wire.shortCode()) {
         require(!store.contains("secret"))
         val pair=Wire.keys()
-        check(store.edit().putString("invite",code).putLong("until",System.currentTimeMillis()+Wire.lifetime)
+        check(store.commitChecked { putString("invite",code).putLong("until",System.currentTimeMillis()+Wire.lifetime)
             .remove("candidate").putString("public",Wire.encode(pair.public.encoded))
-            .putString("private",Wire.encode(pair.private.encoded)).commit())
+            .putString("private",Wire.encode(pair.private.encoded)) })
     }
 
     data class Proposal(val secret:String,val until:Long)
@@ -78,13 +81,13 @@ object Relay {
         val secret=Wire.agree(room,privateKey,json.getString("key"))
         synchronized(this){
             if(store.getString("public",null)==local && System.currentTimeMillis()<until)
-                store.edit().putString("candidate",secret).apply()
+                store.edit { putString("candidate",secret) }
         }
     }
 
     @Synchronized fun accept(store:SharedPreferences,secret:String):Boolean {
         if(store.getString("candidate",null)!=secret || store.getLong("until",0)<=System.currentTimeMillis())return false
-        return store.edit().putString("secret",secret).remove("private").remove("public")
-            .remove("until").remove("invite").remove("candidate").commit()
+        return store.commitChecked { putString("secret",secret).remove("private").remove("public")
+            .remove("until").remove("invite").remove("candidate") }
     }
 }

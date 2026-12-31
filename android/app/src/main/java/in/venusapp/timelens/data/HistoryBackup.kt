@@ -1,5 +1,12 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.database.sqlite.transaction
+
+import androidx.core.net.toUri
+
+import androidx.core.content.edit
+import family.commitChecked
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -23,7 +30,7 @@ internal class HistoryBackup(private val context: Context) {
     fun select(tree: Uri?) = synchronized(lock) {
         if (tree != null) resolver.takePersistableUriPermission(tree,
             Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        check(config.edit().clear().putString("folder", tree?.toString()).commit())
+        check(config.commitChecked { clear().putString("folder", tree?.toString()) })
     }
 
     fun save(manual: Boolean = false) = synchronized(lock) {
@@ -43,16 +50,16 @@ internal class HistoryBackup(private val context: Context) {
                     file.inputStream().use { it.copyTo(output) }
                 }
                 val expired = config.getString("older", null)
-                check(config.edit().putString("older", config.getString("latest", null))
-                    .putString("latest", target.toString()).putLong("last", now).remove("failed").commit())
+                check(config.commitChecked { putString("older", config.getString("latest", null))
+                    .putString("latest", target.toString()).putLong("last", now).remove("failed") })
                 // Rotate only the two files this installation created in this folder.
-                if (expired != null) runCatching { DocumentsContract.deleteDocument(resolver, Uri.parse(expired)) }
+                if (expired != null) runCatching { DocumentsContract.deleteDocument(resolver, expired.toUri()) }
             } catch (e: Exception) {
                 runCatching { DocumentsContract.deleteDocument(resolver, target) }
                 throw e
             }
         } catch (e: Exception) {
-            config.edit().putBoolean("failed", true).apply()
+            config.edit { putBoolean("failed", true) }
             throw e
         } finally { file.delete() }
     }
@@ -127,8 +134,7 @@ internal class HistoryBackup(private val context: Context) {
                     val web = sites.writableDatabase
                     db.beginTransaction()
                     try {
-                        web.beginTransaction()
-                        try {
+                        web.transaction {
                             var count = 0
                             var previousEnd = 0L
                             while (true) {
@@ -185,9 +191,8 @@ internal class HistoryBackup(private val context: Context) {
                                 }
                             }
                             require(data.read() == -1) // Verify the gzip checksum before committing.
-                            web.setTransactionSuccessful()
-                            db.setTransactionSuccessful()
-                        } finally { web.endTransaction() }
+                        }
+                        db.setTransactionSuccessful()
                     } finally { db.endTransaction() }
                 }
             }

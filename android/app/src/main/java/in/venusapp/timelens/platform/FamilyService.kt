@@ -1,5 +1,9 @@
 package `in`.venusapp.timelens.platform
 
+import family.stagedEditor
+
+import androidx.core.content.edit
+
 import android.Manifest
 import android.app.*
 import android.content.*
@@ -65,7 +69,7 @@ class FamilyService: Service(), LocationListener {
             val s=c.getSharedPreferences("family",0)
             if (!s.getBoolean("resume",false) || (!s.contains("secret") && !CloudFamily(c).connected) || !allowed(c) || !background(c)) return
             runCatching { c.startForegroundService(Intent(c,FamilyService::class.java).setAction("resume")) }
-                .onFailure { s.edit().putString("status","Open Family to resume sharing").apply() }
+                .onFailure { s.edit { putString("status","Open Family to resume sharing") } }
         }
         fun allowed(c:Context):Boolean {
             val n=c.getSystemService(NotificationManager::class.java)
@@ -95,7 +99,7 @@ class FamilyService: Service(), LocationListener {
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop") {
-            state.edit().remove("resume").remove("trail").commit()
+            state.edit(commit = true) { remove("resume").remove("trail") }
             family.Tracks.get(this).clear("self")
             state.getString("secret",null)?.let { key ->
                 CoroutineScope(Dispatchers.IO).launch { runCatching { Relay.exchange(key,false,null,true) } }
@@ -121,22 +125,22 @@ class FamilyService: Service(), LocationListener {
                 }
             }
         } catch (_: RuntimeException) {
-            state.edit().putString("status","Check notification and location permissions").apply()
+            state.edit { putString("status","Check notification and location permissions") }
             stopSelf()
             return START_NOT_STICKY
         }
-        state.edit().putBoolean("resume",persistent).apply()
+        state.edit { putBoolean("resume",persistent) }
         if(alreadyActive)return if(persistent) START_STICKY else START_NOT_STICKY
         active=true
         scope.launch { cloud.listen { currentPoint() } }
         scope.launch {
             var failures=0
             while(isActive && active) {
-                if(!allowed(this@FamilyService)) { state.edit().remove("resume").apply();stopSelf();break }
+                if(!allowed(this@FamilyService)) { state.edit { remove("resume") };stopSelf();break }
                 if(sharingLocation && ((persistent && !background(this@FamilyService)) ||
                     checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED)){
                     withContext(Dispatchers.Main) {
-                        state.edit().remove("resume").remove("trail").apply()
+                        state.edit { remove("resume").remove("trail") }
                         family.Tracks.get(this@FamilyService).clear("self")
                         sharingLocation=false
                         fix=null
@@ -167,7 +171,7 @@ class FamilyService: Service(), LocationListener {
     }
     private fun status(message:String) {
         if(!closed && message!=lastStatus && active) {
-            state.edit().putString("status",message).apply()
+            state.edit { putString("status",message) }
             lastStatus=message
         }
     }
@@ -235,7 +239,7 @@ class FamilyService: Service(), LocationListener {
         requestedDay=if(watching)runCatching { LocalDate.parse(peer?.optString("usageDay")) }.getOrNull()
             ?.takeIf { it in LocalDate.now().minusDays(prefs.retention-1L)..LocalDate.now() } else null
         receivedThrough=if(watching) peer?.optLong("through") ?: 0 else 0
-        if(watching)state.edit().putLong("seen",now).apply()
+        if(watching)state.edit { putLong("seen",now) }
         status(if(watching)"Connected to TimeJudge" else "Sharing on · Waiting for TimeJudge")
         val cmd=peer?.optJSONObject("change")
         if(cmd!=null && cmd.optString("session")==session && cmd.optLong("at")>state.getLong("last",0) && cmd.optLong("at") in now-300000..now+60000){
@@ -250,7 +254,7 @@ class FamilyService: Service(), LocationListener {
             val rules=prefs.budgets
             val rule=rules.singleOrNull { it.id==cmd.optString("id") }
             val value=cmd.optInt("value",-99)
-            val edit=state.edit()
+            val edit=state.stagedEditor()
             val today=LocalDate.now()
             val result=when {
                 cmd.optString("mode")=="lock" && value==0 -> {
@@ -283,7 +287,7 @@ class FamilyService: Service(), LocationListener {
         }
     }
     override fun onDestroy() {
-        state.edit().remove("familyLock").apply()
+        state.edit { remove("familyLock") }
         AppBlockService.changed(this)
         closed=true
         active=false

@@ -30,3 +30,11 @@ A private /phone DEVICE MINUTES request creates a Normal daily whole-phone limit
 If Telegram cannot resolve the Worker hostname during registration, Connect-Bot.ps1 retries with a resolved IPv4 address while keeping the original HTTPS URL. Telegram then delivers to that specific address. If Cloudflare changes routing and the bot stops responding, check getWebhookInfo for delivery errors and repeat setup to refresh it. A successful /health response by itself only indicates that the Worker secrets exist.
 
 The Worker uses manual redirect handling for Telegram API requests. A redirected response is a failed delivery and the Worker never forwards bot credentials to another host. Validate changes with a private test pairing. Verify the child actually replies, since the initial request acknowledgement comes from the Worker.
+
+## Telegram controls
+
+Open /kids → choose a phone → Disconnect → Disconnect now. You can also use /remove, /unlink #2 or /unpair 2. Confirm within three minutes. Cancel keeps the phone connected. Removal works offline and leaves local rules and chat history intact. A disconnected phone learns of the removal on its next poll.
+
+Queued requests can be cancelled with the button or /cancel 2. Once processing begins, wait for Completed, Needs attention or Timed out. If a change times out, check the phone's status or limits before repeating it. No child approval is needed for permitted requests. History buttons show month and day. Use /history 2 YYYY-MM-DD for another saved date.
+
+Open My devices to see when each phone last checked in. Offline means no TimeLens check-in for 90 seconds. Sharing may be paused, or Android may have stopped the service. Tap Refresh connection for a current reading. The first check-in after a gap sends one back-online message. Use Alerts on that phone’s menu to mute or restore these messages. The Worker keeps each device’s last poll time, alert preference and pending notification timestamp until unlink. Telegram messages are snapshots. /presence 2 refreshes the status for device 2. /alerts 2 opens its alert controls.

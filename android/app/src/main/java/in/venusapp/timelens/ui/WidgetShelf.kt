@@ -73,7 +73,7 @@ private fun TilePreview(layout: Int) {
                     setOnChronometerTickListener {
                         val left = (end - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
                         root.findViewById<android.widget.ProgressBar>(R.id.tile_progress).progress = (left / 72000L).toInt()
-                        root.findViewById<android.widget.TextView>(R.id.summary).text = "${120 - (left + 59999) / 60000} of 120 min used"
+                        root.findViewById<android.widget.TextView>(R.id.summary).text = root.context.getString(R.string.minutes_used, 120 - (left + 59999) / 60000)
                         if (left == 0L) it.stop()
                     }
                     start()

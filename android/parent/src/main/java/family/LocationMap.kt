@@ -1,5 +1,7 @@
 package family
 
+import androidx.core.content.edit
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.http.HttpResponseCache
@@ -48,7 +50,7 @@ internal data class Pin(val name:String,val position:Position,val color:Color,va
     val settings=context.profiles()
     var show by remember {mutableStateOf(settings.getBoolean("mapTiles",false))}
     if(!show){
-        FilledTonalButton({show=true;settings.edit().putBoolean("mapTiles",true).apply()},Modifier.fillMaxWidth()){Text(if(route.isEmpty())"Show map · OpenStreetMap" else "Show route · OpenStreetMap")}
+        FilledTonalButton({show=true;settings.edit { putBoolean("mapTiles",true) }},Modifier.fillMaxWidth()){Text(if(route.isEmpty())"Show map · OpenStreetMap" else "Show route · OpenStreetMap")}
         Text("Loads nearby tiles from OpenStreetMap on each visit. Turn off in Manage.",style=MaterialTheme.typography.bodySmall)
         return
     }

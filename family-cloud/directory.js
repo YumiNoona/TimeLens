@@ -15,17 +15,26 @@ First time here?
 3. Enter the six digits from this chat on that phone. Choose permissions and start sharing.
 
 Use /kids whenever you want to switch phones.`
-const privacy='Private chats only. Cloudflare processes requests and stores device links, labels and temporary commands. Telegram receives replies, including enabled app and location data, as cloud messages. Opening a map link gives Google those coordinates. Disconnect on the phone or use /unpair. Delete Telegram messages separately.'
+const privacy='Private chats only. Cloudflare processes requests and stores device links, last check-in times, alert settings, labels and temporary commands. Telegram receives replies, including enabled app and location data, as cloud messages. Opening a map link gives Google those coordinates. Disconnect on the phone or use /unpair. Delete Telegram messages separately.'
 const button=(text,callback_data)=>({text,callback_data})
 const keyboard=(...rows)=>({inline_keyboard:rows})
 const home=keyboard([button('📱 My devices','/kids'),button('🔗 Pair a phone','/start')],[button('🔒 Privacy','/privacy'),button('📖 Commands','/commands')])
 const back=n=>[button('‹ Device menu','/device '+n),button('All devices','/kids')]
+const GAP=90000
+const presence=(row,now)=>{
+  if(!row.lastSeen)return '⚪ Waiting for first check-in'
+  const age=Math.max(0,now-row.lastSeen)
+  return (age>=GAP?'🔴 Offline':'🟢 Online')+' · '+(age<60000?Math.floor(age/1000)+'s':age<3600000?Math.floor(age/60000)+'m':Math.floor(age/3600000)+'h')+' ago'
+}
 const menu=n=>keyboard(
+  [button('Refresh connection','/presence '+n),button('🔔 Alerts','/alerts '+n)],
   [button('📊 Today','/today '+n),button('📱 Top apps','/apps '+n)],
   [button('🔁 Visits by app','/visits '+n),button('📅 History','/dates '+n)],
-  [button('📍 Map','/map '+n),button('🟢 Status','/status '+n)],
+  [button('📍 Map','/map '+n),button('📶 Status','/status '+n)],
   [button('⏱ Time limits','/limits '+n),button('⏸ App breaks','/breaks '+n)],
-  [button('Switch device','/kids')])
+  [button('📌 Coordinates','/where '+n),button('Set phone limit','/newphone '+n)],
+  [button('Switch device','/kids'),button('Disconnect','/unpair '+n)])
+const waiting=(n,p)=>keyboard([button('Cancel request','/cancel '+n+' '+p.id)],back(n))
 const reply=(text,keyboard)=>({text,keyboard})
 const actions={
   today:'Checking today’s screen time',apps:'Getting app usage',history:'Looking up the saved day',
@@ -64,7 +73,9 @@ function deviceAnswer(row,p,text){
     text='▶️ '+text.split(' · regular schedule restored')[0]+' is back on its regular schedule. Today’s pause or bonus has ended.'
   if(p.verb==='pause' && text.endsWith(' · paused today'))
     text='⏸ '+text.split(' · paused today')[0]+' is paused until midnight.'
-  return reply('📱 '+row.label+'  ·  #'+n+'\n\n'+text,keyboard(...rows,back(n)))
+  const problem=text.includes('Saved. Enable ') || /^(No limits yet\. Change time limits is off|Disabled in TimeLens|Live location is off|Allow |Enable |Waiting |No location|Location off|Android Location is off|Date outside|Usage access unavailable|Unknown request|Update TimeLens|Request expired|Choose |A phone rule already|Remove an unused|Refresh |Rules changed|Invalid |Error|Failed|Sharing off)/i.test(text)
+  if(problem && ['map','where','status','limits','today','apps'].includes(p.verb))rows.push([button('Try again','/'+p.verb+' '+n)])
+  return reply((problem?'⚠️ Needs attention':'✅ Completed')+' · '+row.label+'  ·  #'+n+'\n\n'+text,keyboard(...rows,back(n)))
 }
 export class Directory {
   constructor(sql){
@@ -75,19 +86,23 @@ export class Directory {
         candidate TEXT, proof TEXT, failed INTEGER DEFAULT 0,
         owner TEXT, slot INTEGER, pending TEXT, deadline INTEGER, lastRules INTEGER,
         UNIQUE(owner,slot));
+      CREATE TABLE IF NOT EXISTS presence(token TEXT PRIMARY KEY,lastSeen INTEGER,muted INTEGER DEFAULT 0,notice INTEGER);
       CREATE TABLE IF NOT EXISTS owners(owner TEXT PRIMARY KEY, next INTEGER);
       CREATE TABLE IF NOT EXISTS seen(id INTEGER PRIMARY KEY, expiry INTEGER);
       CREATE TABLE IF NOT EXISTS requests(id TEXT PRIMARY KEY,token TEXT NOT NULL,deadline INTEGER NOT NULL,message INTEGER,attempts INTEGER DEFAULT 0);
       CREATE INDEX IF NOT EXISTS due_requests ON requests(deadline);
+      CREATE TABLE IF NOT EXISTS removals(owner TEXT,slot INTEGER,nonce TEXT,expires INTEGER,PRIMARY KEY(owner,slot));
       CREATE TABLE IF NOT EXISTS rates(k TEXT PRIMARY KEY, hits INTEGER, expiry INTEGER);
     `)
   }
   one(q,...args){return [...this.sql.exec(q,...args)][0]}
   clean(now){
+    this.sql.exec('DELETE FROM presence WHERE token NOT IN (SELECT token FROM devices)')
     this.sql.exec('DELETE FROM requests WHERE NOT EXISTS (SELECT 1 FROM devices WHERE devices.token=requests.token)')
     this.sql.exec('DELETE FROM devices WHERE owner IS NULL AND expires<=?',now)
     this.sql.exec('DELETE FROM rates WHERE expiry<=?',now)
     this.sql.exec('DELETE FROM seen WHERE expiry<=?',now)
+    this.sql.exec('DELETE FROM removals WHERE expires<=?',now)
     this.sql.exec('UPDATE devices SET pending=NULL,deadline=NULL WHERE deadline<=?',now)
   }
   rate(key,max,now){
@@ -110,7 +125,13 @@ export class Directory {
     }
     if(!row)return {removed:true}
     if(path==='unlink'){
+      const messageId=this.one('SELECT message FROM requests WHERE token=? AND deadline>?',token,now)?.message
+      if(row.owner)sql.exec('DELETE FROM removals WHERE owner=? AND slot=?',row.owner,row.slot)
+      sql.exec('DELETE FROM requests WHERE token=?',token)
+      sql.exec('DELETE FROM presence WHERE token=?',token)
       sql.exec('DELETE FROM devices WHERE token=?',token)
+      if(messageId && row.owner)return {removed:true,notify:row.owner,messageId,
+        answer:reply('Disconnected · '+row.label+' ended Telegram sharing. No further replies are expected.',home)}
       return {removed:true}
     }
     if(path==='confirm'){
@@ -127,7 +148,15 @@ export class Directory {
     }
     if(!row.owner)return {removed:true}
     const pending=row.pending && row.deadline>now?JSON.parse(row.pending):null
-    if(path==='poll')return {connected:true,command:pending}
+    if(path==='poll'){
+      const previous=this.one('SELECT * FROM presence WHERE token=?',token)
+      const returned=previous?.lastSeen && now-previous.lastSeen>=GAP
+      const notify=!previous?.muted && (returned || (previous?.notice && now-previous.notice>=60000))
+      sql.exec('INSERT INTO presence(token,lastSeen,notice) VALUES(?,?,?) ON CONFLICT(token) DO UPDATE SET lastSeen=excluded.lastSeen,notice=excluded.notice',token,now,notify?now:previous?.notice??null)
+      if(notify)return {connected:true,command:pending,notify:row.owner,online:now,
+        answer:reply('🟢 '+row.label+' · #'+row.slot+' is back online.\nTimeLens just checked in.',keyboard(back(row.slot)))}
+      return {connected:true,command:pending}
+    }
     if(path==='answer'){
       if(!pending || pending.id!==b.id || typeof b.text!=='string')return {expired:true}
       return {messageId:this.one('SELECT message FROM requests WHERE id=?',pending.id)?.message,notify:row.owner,answer:deviceAnswer(row,pending,b.text.slice(0,3500)),receipt:pending.id}
@@ -146,8 +175,10 @@ export class Directory {
     this.clean(now)
     if(!this.one('INSERT OR IGNORE INTO seen VALUES(?,?) RETURNING id',update,now+600000))return
     if(!this.rate('chat:'+owner,30,now))return reply('Too many requests. Try again in a minute.')
-    const [requested,...args]=text.trim().split(/\s+/)
-    const verb=requested==='/visits'?'/apps':requested
+    const [raw,...args]=text.trim().split(/\s+/)
+    const requested=raw.toLowerCase().replace(/@timelensfamilybot$/,'')
+    const verb=['/remove','/unlink'].includes(requested)?'/unpair':requested==='/visits'?'/apps':requested
+    if(args.length)args[0]=args[0].replace(/^#(?=\d+$)/,'')
     if(verb==='/privacy')return reply(privacy,home)
     if(verb==='/start'||verb==='/help')return reply(help,home)
     if(verb==='/commands')return reply(`📖 Commands for device 1
@@ -164,7 +195,10 @@ Create a daily phone limit with /phone 1 120.\nFor existing rules use /limits 1 
 
 /lock 1 30 pauses eligible apps for 30 minutes
 /unlock 1 ends the break
-/unpair 1 disconnects this phone
+/presence 1 shows the last check-in
+/alerts 1 manages reconnect alerts
+/remove opens the disconnect menu
+/cancel 1 stops a queued request
 
 Use the numbers from /kids and /limits.`,home)
     if(verb==='/pair'){
@@ -173,21 +207,43 @@ Use the numbers from /kids and /limits.`,home)
       const match=args.length===1 && this.one('UPDATE devices SET candidate=?,proof=? WHERE code=? AND expires>? AND owner IS NULL AND candidate IS NULL RETURNING label',owner,proof,args[0].toUpperCase(),now)
       return reply(match?'Enter '+proof+' on the phone showing this code before it expires. Do not send this number to anyone.':'Open TimeLens → Family → Link Telegram. Send /pair followed by a fresh five-character code.')
     }
-    if(verb==='/kids'){
-      const devices=[...this.sql.exec('SELECT slot,label FROM devices WHERE owner=? ORDER BY slot',owner)]
+    if(verb==='/kids'||verb==='/disconnects'||(verb==='/unpair'&&!args.length)){
+      const page=/^\d{1,7}$/.test(args[0])?Number(args[0]):0
+      const devices=[...this.sql.exec('SELECT slot,label,lastSeen FROM devices LEFT JOIN presence USING(token) WHERE owner=? ORDER BY slot LIMIT 11 OFFSET ?',owner,page*10)]
+      if(!devices.length && page)return reply('No more devices.',home)
       if(!devices.length)return reply('No paired phones yet. Tap Pair a phone to get started.',home)
-      return reply('📱 Your devices\n\nChoose a phone to see its controls.',{inline_keyboard:devices.slice(0,30).map(d=>[{text:d.slot+' · '+d.label,callback_data:'/device '+d.slot}])})
+      const remove=verb!=='/kids'
+      const prefix=remove?'/disconnects ':'/kids '
+      const nav=[]
+      if(page)nav.push(button('‹ Previous',prefix+(page-1)))
+      if(devices.length>10)nav.push(button('Next ›',prefix+(page+1)))
+      return reply(remove?'Which phone should disconnect?':'📱 Your devices\n\nChoose a phone to see its controls.',
+        keyboard(...devices.slice(0,10).map(d=>[button(d.slot+' · '+d.label+' · '+presence(d,now),(remove?'/unpair ':'/device ')+d.slot)]),
+          ...(nav.length?[nav]:[]),
+          remove?[button('Back','/kids')]:[button('Pair another','/start'),button('Disconnect','/remove')]))
     }
     if(!/^\d{1,8}$/.test(args[0]||''))return reply(help)
     const n=Number(args[0])
-    const row=this.one('SELECT * FROM devices WHERE owner=? AND slot=?',owner,n)
+    const row=this.one('SELECT devices.*,lastSeen,muted FROM devices LEFT JOIN presence USING(token) WHERE owner=? AND slot=?',owner,n)
     if(!row)return reply('Device unavailable. Choose a connected phone.',home)
-    if(verb==='/device')return reply('📱 '+row.label+'  ·  #'+n+'\n\nWhat would you like to check?',menu(n))
+    if(verb==='/alerts'){
+      if(['on','off'].includes(args[1])){
+        this.sql.exec('INSERT INTO presence(token,muted) VALUES(?,?) ON CONFLICT(token) DO UPDATE SET muted=excluded.muted,notice=NULL',row.token,args[1]==='off'?1:0)
+        row.muted=args[1]==='off'
+      }
+      return reply('🔔 '+row.label+' · Reconnect alerts '+(row.muted?'off':'on')+'\nAfter 90 seconds without a check-in, the next check-in can trigger a message.',keyboard([button(row.muted?'Turn alerts on':'Mute alerts','/alerts '+n+(row.muted?' on':' off'))],back(n)))
+    }
+    if(verb==='/presence'||(verb==='/status' && row.lastSeen && now-row.lastSeen>=GAP))return reply(row.label+' · #'+n+'\n'+presence(row,now)+'\n\n'+(!row.lastSeen?'Start sharing in TimeLens to check the connection.':now-row.lastSeen>=GAP?'No check-in for 90 seconds. Check internet, battery settings and sharing.':'TimeLens is checking in. Tap Status for blocking and break details.'),menu(n))
+    if(verb==='/device')return reply('📱 '+row.label+'  ·  #'+n+'\n'+presence(row,now)+'\n\nWhat would you like to check?',menu(n))
     if(verb==='/newphone')return reply(row.label+' · Daily phone limit\n\nChoose a daily allowance. A new rule counts today’s usage immediately. Existing phone rules are kept. For custom minutes send /phone '+n+' 90.',keyboard(
       [button('1 hour','/phone '+n+' 60'),button('2 hours','/phone '+n+' 120'),button('3 hours','/phone '+n+' 180')],back(n)))
-    if(verb==='/dates')return reply('📅 '+row.label+' · Daily activity\n\nSend /history '+n+' YYYY-MM-DD with the date on the phone. For example, /history '+n+' '+new Date(now-86400000).toISOString().slice(0,10),keyboard([button('Today','/today '+n)],back(n)))
+    if(verb==='/dates'){
+      const dates=[1,2,3,4].map(i=>new Date(now-i*86400000).toISOString().slice(0,10))
+      const day=d=>button(d.slice(5),'/history '+n+' '+d)
+      return reply('📅 '+row.label+' · Daily activity\n\nSend /history '+n+' YYYY-MM-DD with the date on the phone. For example, /history '+n+' '+new Date(now-86400000).toISOString().slice(0,10),keyboard([button('Today','/today '+n)],dates.slice(0,2).map(day),dates.slice(2).map(day),back(n)))
+    }
     if(verb==='/breaks')return reply('⏸ '+row.label+' · App breaks\n\nTap a duration to pause eligible apps immediately. Calls and safety controls stay available.',keyboard(
-      [button('Pause 15 min','/lock '+n+' 15'),button('Pause 30 min','/lock '+n+' 30')],
+      [button('Pause 15 min','/lock '+n+' 15'),button('Pause 30 min','/lock '+n+' 30'),button('1 hour','/lock '+n+' 60')],
       [button('▶ End break','/unlock '+n)],back(n)))
     if(verb==='/rule'){
       if(!row.lastRules || now-row.lastRules>300000 || !/^(?:[1-9]|1[0-9]|2[0-4])$/.test(args[1]))return reply('Refresh the rule list first.',menu(n))
@@ -196,10 +252,32 @@ Use the numbers from /kids and /limits.`,home)
         [button('Set +15 min','/bonus '+target+' 15'),button('Set +30 min','/bonus '+target+' 30')],
         [button('Pause limit today','/pause '+target),button('Resume limit','/resume '+target)],back(n)))
     }
-    if(verb==='/unpair'){
-      if(args[1]!=='confirm')return reply('Remove '+row.label+'? Send /unpair '+n+' confirm. Existing time limits stay in place.')
+    if(verb==='/cancel'){
+      const p=row.pending&&JSON.parse(row.pending)
+      if(!p || (args[1] && args[1]!==p.id))return reply('This request has ended. No changes made.',menu(n))
+      if(p.dispatched)return reply('Processing · The phone already received this request. Wait for the result.',keyboard(back(n)))
+      const edit=this.one('SELECT message FROM requests WHERE id=?',p.id)?.message
+      this.sql.exec('DELETE FROM requests WHERE id=?',p.id)
+      this.sql.exec('UPDATE devices SET pending=NULL,deadline=NULL WHERE token=?',row.token)
+      return {...reply('Cancelled · '+row.label+' did not receive this request.',keyboard(back(n))),edit}
+    }
+    if(verb==='/unpair'||verb==='/detach'||verb==='/keep'){
+      if(verb!=='/unpair'){
+        if(!this.one('DELETE FROM removals WHERE owner=? AND slot=? AND nonce=? RETURNING slot',owner,n,args[1]||''))
+          return reply('Confirmation expired. No changes made.',menu(n))
+        if(verb==='/keep')return reply('Cancelled · '+row.label+' is still connected.',menu(n))
+      }else if(args[1]!=='confirm'||args.length!==2){
+        const nonce=crypto.randomUUID()
+        this.sql.exec('INSERT OR REPLACE INTO removals VALUES(?,?,?,?)',owner,n,nonce,now+180000)
+        return reply('Disconnect '+row.label+' · #'+n+'?\n\nTelegram access ends immediately. Local limits and chat history stay in place. Confirm within 3 minutes.',
+          keyboard([button('Disconnect now','/detach '+n+' '+nonce),button('Cancel','/keep '+n+' '+nonce)]))
+      }
+      this.sql.exec('DELETE FROM removals WHERE owner=? AND slot=?',owner,n)
+      const closed=this.one('SELECT message FROM requests WHERE token=? AND deadline>?',row.token,now)?.message
+      this.sql.exec('DELETE FROM requests WHERE token=?',row.token)
+      this.sql.exec('DELETE FROM presence WHERE token=?',row.token)
       this.sql.exec('DELETE FROM devices WHERE owner=? AND slot=?',owner,n)
-      return reply('Disconnected. Use /kids to review devices.')
+      return {...reply('✅ Disconnected · '+row.label+' (#'+n+').',home),closed}
     }
     const command={id:crypto.randomUUID(),verb:verb.slice(1),until:now+90000}
     if(requested==='/visits')command.view='visits'
@@ -224,9 +302,12 @@ Use the numbers from /kids and /limits.`,home)
       if(args.length!==2 || !num(args[1],1,120))return reply('Use /lock '+n+' 30 for 30 minutes. Maximum 120.')
       command.value=Number(args[1])
     }else if(!['/today','/apps','/where','/map','/limits','/status','/unlock'].includes(verb)||args.length!==1)return reply(help)
-    if(row.pending && row.deadline>now)return reply('⏳ '+row.label+' has a pending request. Try again after its reply or in '+Math.ceil((row.deadline-now)/1000)+' seconds.')
+    if(row.pending && row.deadline>now){
+      const p=JSON.parse(row.pending)
+      return reply('⏳ '+row.label+' has a pending request. '+(p.dispatched?'Processing':'Queued')+' · '+Math.ceil((row.deadline-now)/1000)+' seconds left.',p.dispatched?keyboard(back(n)):waiting(n,p))
+    }
     this.sql.exec('UPDATE devices SET pending=?,deadline=? WHERE token=?',JSON.stringify(command),command.until,row.token)
     this.sql.exec('INSERT INTO requests(id,token,deadline) VALUES(?,?,?)',command.id,row.token,command.until)
-    return {...reply(row.label+' · '+actions[command.verb]+'…\nThis message updates automatically within 90 seconds.'),requestId:command.id,deadline:command.until}
+    return {...reply('⏳ Queued · '+row.label+'\n'+actions[command.verb]+'…\nUpdates automatically within 90 seconds.',waiting(n,command)),requestId:command.id,deadline:command.until}
   }
 }

@@ -47,7 +47,7 @@ export class FamilyDirectory extends DurableObject {
       const current=this.dir.one('SELECT 1 FROM requests r JOIN devices d ON d.token=r.token WHERE r.id=? AND d.owner=?',row.id,row.owner)
       if(!current)continue
       const sent=await send(this.env,row.owner,{
-        text:row.label+' · No confirmation within 90 seconds.\nCheck internet and the Family sharing notification on the phone. Check its status before retrying a change.',
+        text:'⌛ Timed out · '+row.label+' · No confirmation within 90 seconds.\nCheck internet and the Family sharing notification on the phone. Check its status before retrying a change.',
         keyboard:{inline_keyboard:[[{text:'Check status',callback_data:'/status '+row.slot},{text:'Device menu',callback_data:'/device '+row.slot}]]}
       },row.message).catch(()=>false)
       if(sent)this.dir.sql.exec('DELETE FROM requests WHERE id=?',row.id)
@@ -69,9 +69,9 @@ export class FamilyDirectory extends DurableObject {
       const text=callback?.data || msg.text
       if(typeof text!=='string'||text.length>160)return response({})
       if(callback){
-        if(!/^\/(?:(?:start|privacy|kids|commands)|(?:device|newphone|dates|breaks|apps|visits|today|limits|where|status|map) \d+|phone \d+ (?:60|120|180)|rule \d+ \d+|(?:pause|resume) \d+ \d+|bonus \d+ \d+ (?:15|30)|lock \d+ (?:15|30)|unlock \d+)$/.test(text))return response({})
+        const supported=/^\/(?:(?:start|privacy|kids|commands|remove)|alerts \d+(?: on| off)?|(?:presence|kids|disconnects|device|unpair|newphone|dates|breaks|apps|visits|today|limits|where|status|map) \d+|(?:detach|keep|cancel) \d+ [0-9a-f-]{36}|phone \d+ (?:60|120|180)|rule \d+ \d+|(?:pause|resume) \d+ \d+|bonus \d+ \d+ (?:15|30)|history \d+ \d{4}-\d{2}-\d{2}|lock \d+ (?:15|30|60)|unlock \d+)$/.test(text)
         const maxAge=/^\/(phone|rule|bonus|pause|resume|lock|unlock) /.test(text)?300000:Infinity
-        if(!msg.date || now-msg.date*1000>maxAge){
+        if(!supported || !msg.date || now-msg.date*1000>maxAge){
           await telegram(this.env,'answerCallbackQuery',{callback_query_id:callback.id,text:'This control expired. Open /kids for fresh controls.',show_alert:true})
           return response({})
         }
@@ -79,24 +79,45 @@ export class FamilyDirectory extends DurableObject {
       const answer=this.dir.chat(String(who.id),body.update_id,text,now)
       if(answer?.requestId)this.announcing.add(answer.requestId)
       try{
-      if(answer?.requestId)await this.schedule()
-      if(callback)await telegram(this.env,'answerCallbackQuery',{callback_query_id:callback.id}).catch(()=>{})
-      if(answer){
-        const message=await send(this.env,who.id,answer)
-        if(answer.requestId && Number.isSafeInteger(message))
-          this.dir.sql.exec('UPDATE requests SET message=? WHERE id=?',message,answer.requestId)
-      }
+        if(answer?.requestId)await this.schedule()
+        if(callback)await telegram(this.env,'answerCallbackQuery',{callback_query_id:callback.id}).catch(()=>{})
+        if(answer){
+          const message=await send(this.env,who.id,answer,answer.edit || (callback && /^\/(detach|keep) /.test(text)?msg.message_id:null))
+          if(answer.closed)await send(this.env,who.id,{
+            text:'Disconnected · No further replies from this phone. An action already received may still take effect.'
+          },answer.closed).catch(()=>false)
+          if(answer.requestId && Number.isSafeInteger(message)){
+            const active=this.dir.one('UPDATE requests SET message=? WHERE id=? RETURNING id',message,answer.requestId)
+            if(!active)await send(this.env,who.id,{text:'Request closed. Open /kids for the current status.'},message)
+          }
+        }
       }finally{if(answer?.requestId)this.announcing.delete(answer.requestId)}
       return response({})
     }
     const result=this.dir.device(token,path,body,now,ip)
     if(result.command && this.announcing.has(result.command.id))result.command=null
-    const {notify,answer,receipt,messageId,...publicData}=result
+    if(result.command && !result.command.dispatched){
+      const p=result.command
+      const row=this.dir.one('SELECT owner,label,slot,message FROM requests JOIN devices USING(token) WHERE requests.id=?',p.id)
+      if(row){
+        this.dir.sql.exec('UPDATE devices SET pending=? WHERE token=?',JSON.stringify({...p,dispatched:true}),token)
+        if(row.message)await telegram(this.env,'editMessageText',{
+          chat_id:row.owner,message_id:row.message,
+          text:'⚙️ Processing · '+row.label+'\nThe phone is checking your request. This message will update automatically.',
+          reply_markup:{inline_keyboard:[[{text:'Device menu',callback_data:'/device '+row.slot}]]}
+        }).catch(()=>false)
+        const current=this.dir.one('SELECT pending FROM devices WHERE token=?',token)
+        if(!current?.pending || JSON.parse(current.pending).id!==p.id || p.until<=Date.now())result.command=null
+      }else result.command=null
+    }
+    if(result.command)delete result.command.dispatched
+    const {notify,answer,receipt,messageId,online,...publicData}=result
     if(notify){
       if(receipt && this.inflight.has(receipt))return response({retry:true},503)
       if(receipt)this.inflight.add(receipt)
       try{
-        const sent=await send(this.env,notify,answer,messageId)
+        const sent=await send(this.env,notify,answer,messageId).catch(()=>false)
+        if(online && sent)this.dir.sql.exec('UPDATE presence SET notice=NULL WHERE token=? AND notice=?',token,online)
         if(receipt){
           if(!sent)return response({retry:true},503)
           this.dir.delivered(token,receipt,now,body.listed===true)
@@ -112,7 +133,7 @@ export default {
   async fetch(req,env){
     try{
       const path=new URL(req.url).pathname.slice(1)
-      if(path==='health')return response({ready:!!env.TOKEN && !!env.HOOK,version:1})
+      if(path==='health')return response({ready:!!env.TOKEN && !!env.HOOK,version:2})
       if(!env.TOKEN || !env.HOOK)return response({},503)
       if(req.method!=='POST' || !req.headers.get('content-type')?.startsWith('application/json'))return response({},400)
       const hook=path==='hook'

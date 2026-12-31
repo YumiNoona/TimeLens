@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.content.edit
+
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -356,7 +358,7 @@ class UsageRepository(private val context: Context, val preferences: Preferences
                 }
                 val used = (raw + carry).coerceAtMost(now - window.first)
                 if (saved == null || rebooted || now - at >= 10000L || at - now > 60000L) {
-                    checkpoints.edit().putString(key, "$scope|$boot|$now|$used|$carry").apply()
+                    checkpoints.edit { putString(key, "$scope|$boot|$now|$used|$carry") }
                 }
                 return used
             }

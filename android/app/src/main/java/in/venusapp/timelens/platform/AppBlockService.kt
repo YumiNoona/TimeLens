@@ -171,7 +171,8 @@ class AppBlockService : AccessibilityService() {
                 (if (preferences.tapHistory || signalsEnabled) AccessibilityEvent.TYPE_VIEW_CLICKED else 0) or
                 (if (signalsEnabled) AccessibilityEvent.TYPE_VIEW_SCROLLED else 0)
             val windowFlag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-            flags = if (signalsEnabled) flags or windowFlag else flags and windowFlag.inv()
+            flags = if (signalsEnabled || overlay != null) flags or windowFlag else flags and windowFlag.inv()
+            if (overlay != null) eventTypes = eventTypes or AccessibilityEvent.TYPE_WINDOWS_CHANGED
             flags =
                 if (enabled)
                     flags or
@@ -190,8 +191,45 @@ class AppBlockService : AccessibilityService() {
         }
     }
 
+    // A focusable blocking window can stay focused when Android switches to Home.
+    // Check only the top application package while the overlay is on screen.
+    private fun watchHome(showing: Boolean) {
+        if (!connected) return
+        val flag = android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        serviceInfo = serviceInfo.apply {
+            eventTypes = if (showing) eventTypes or AccessibilityEvent.TYPE_WINDOWS_CHANGED
+                else eventTypes and AccessibilityEvent.TYPE_WINDOWS_CHANGED.inv()
+            flags = if (showing || signalsEnabled) flags or flag else flags and flag.inv()
+        }
+    }
+
+    private val checkHome = Runnable {
+        if (overlay == null || !interactive()) return@Runnable
+        val top = runCatching {
+            windows.firstOrNull { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+                ?.root?.packageName?.toString()
+        }.getOrNull() ?: return@Runnable
+        if (top == overlayApp) return@Runnable
+        val home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            ?.activityInfo?.packageName
+        if (top == home) {
+            task?.cancel()
+            handler.removeCallbacks(browserPoll)
+            browserTask?.cancel()
+            host = ""
+            websiteHost = ""
+            observedAt = 0
+            foreground = top
+            removeOverlay()
+        }
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || !interactive()) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            if (overlay != null && !handler.hasCallbacks(checkHome)) handler.postDelayed(checkHome, 180)
+            return
+        }
         val app = event.packageName?.toString() ?: return
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED || event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (app == foreground) lastActivity = System.currentTimeMillis()
@@ -586,7 +624,7 @@ class AppBlockService : AccessibilityService() {
             panel.addView(status)
             button(if (budget == null) "Pause blocking for 5 minutes" else "Take a 5-minute break") {
                 if (System.currentTimeMillis() < prefs.pinRetryAt) {
-                    status.text = "Too many attempts. Please wait a minute."
+                    status.setText(R.string.pin_wait)
                     return@button
                 }
                 val entered = pin?.text?.toString().orEmpty()
@@ -616,7 +654,7 @@ class AppBlockService : AccessibilityService() {
                             prefs.pinRetryAt = System.currentTimeMillis() + 60_000
                             prefs.pinFailures = 0
                         }
-                        status.text = "Incorrect PIN"
+                        status.setText(R.string.incorrect_pin)
                     }
                 }
             }
@@ -654,6 +692,8 @@ class AppBlockService : AccessibilityService() {
             .onSuccess {
                 blockedApp = app
                 blockedTarget = target
+                watchHome(true)
+                handler.postDelayed(checkHome, 250)
             }
             .onFailure {
                 overlay = null
@@ -673,6 +713,8 @@ class AppBlockService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
+        handler.removeCallbacks(checkHome)
+        if (overlay != null) watchHome(false)
         if(overlay!=null && connected)phoneEdge.changed()
         checkpointCoverage(System.currentTimeMillis())
         overlay?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }

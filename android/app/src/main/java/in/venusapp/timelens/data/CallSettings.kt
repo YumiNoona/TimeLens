@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.data
 
+import androidx.core.content.edit
+
 import android.content.Context
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
@@ -13,8 +15,8 @@ internal class CallSettings(private val c:Context) {
     val enabled get()=store.getBoolean("enabled",false)
     val policy get()=CallPolicy(store.getInt("minutes",60),store.getStringSet("numbers",emptySet()).orEmpty().toSet(),store.getBoolean("follow",true))
     fun save(on:Boolean,p:CallPolicy){
-        store.edit().putBoolean("enabled",on).putInt("minutes",p.minutes)
-            .putStringSet("numbers",p.exceptions.toSet()).putBoolean("follow",p.followPhone).apply()
+        store.edit { putBoolean("enabled",on).putInt("minutes",p.minutes)
+            .putStringSet("numbers",p.exceptions.toSet()).putBoolean("follow",p.followPhone) }
     }
     fun normalize(raw:String):String? {
         val value=networkNumber(raw) ?: return null
@@ -27,6 +29,6 @@ internal class CallSettings(private val c:Context) {
         val now=java.time.ZonedDateTime.now()
         val date=now.toLocalDate()
         val sinceMidnight=java.time.Duration.between(date.atStartOfDay(now.zone),now).toMillis()
-        store.edit().putString("day",date.toString()).putLong("used",used(date)+delta.coerceIn(0,sinceMidnight)).apply()
+        store.edit { putString("day",date.toString()).putLong("used",used(date)+delta.coerceIn(0,sinceMidnight)) }
     }
 }

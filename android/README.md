@@ -1,6 +1,6 @@
 # TimeLens for Android
 
-Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.2.2 uses build code 80726 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
+Native local activity tracking for Android 10+, with Today, Apps, History, Block and Settings. Version 4.2.3 uses build code 80727 for TimeLens. TimeJudge is the separate parent app. Tracking works offline. Optional backups use Google Drive or a private GitHub repository.
 
 ## Features
 
@@ -73,7 +73,7 @@ Use JDK 17+, SDK platform 36 and Build Tools 35.0.0. From this directory:
 
 Set the untracked signing.properties fields storeFile, storePassword, keyAlias and keyPassword for a signed release. Keep the keystore and credentials outside Git. APKs are optimized and non-debuggable; the AAB is signed with the same identity. Without local signing, CI builds unsigned validation artifacts and does not publish them as installable releases.
 
-Use the Android_Emulator AVD in a temporary read-only session for :app:connectedDebugAndroidTest. These tests modify the debug installation’s data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80726 uses the production package `com.veilafk.timelens` and the local TimeLens release key. Some older builds use another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
+Use the Android_Emulator AVD in a temporary read-only session for :app:connectedDebugAndroidTest. These tests modify the debug installation’s data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80727 uses the production package `com.veilafk.timelens` and the local TimeLens release key. Some older builds use another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
 
 ### Phone time, calls and home widgets
 

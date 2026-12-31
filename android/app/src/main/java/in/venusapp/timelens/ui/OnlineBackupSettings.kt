@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.net.toUri
+
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
@@ -81,7 +83,7 @@ internal fun OnlineBackupSettings() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://github.com/settings/personal-access-tokens/new"))) } }) { Text("Create GitHub token") }
+                        "https://github.com/settings/personal-access-tokens/new".toUri())) } }) { Text("Create GitHub token") }
                 }
             },
             confirmButton = {

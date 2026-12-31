@@ -1,5 +1,5 @@
 # TimeLens family handbook
-**Android 4.2.2**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
+**Android 4.2.3**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
 ## Start here
 
@@ -89,9 +89,18 @@ Tap **My devices** or send `/kids`. Pick the number shown. Numbers are permanent
 | `/resume 2 1` | Return to the regular schedule and clear today’s override |
 | `/lock 2 30` | Start a 30-minute family break. This restricts use. |
 | `/unlock 2` | End the family break early |
-| `/unpair 2` | Review removal, then follow the confirmation prompt |
+| `/cancel 2` | Stop a queued request before the phone picks it up |
+| `/remove` or `/unpair 2` | Select the phone, then choose Disconnect now or Cancel within three minutes |
 
-**Sending is different from success.** The first reply means the server queued the request. TimeLens answers automatically. No person needs to approve a regular change. The bot updates the waiting message with a result or timeout. One command can be pending per phone. If no result arrives within 90 seconds, check the connection and sharing notification. Check the actual state before resending a change. TimeJudge has a separate five-minute timeout.
+**Connection and alerts**
+
+Open My devices to see when each phone last checked in. Offline means no TimeLens check-in for 90 seconds. Sharing may be paused, or Android may have stopped the service. Tap Refresh connection for a current reading. The first check-in after a gap sends one back-online message. Use Alerts on that phone’s menu to mute or restore these messages.
+
+**Request status**
+
+Queued means the bot is waiting for the phone. Tap Cancel request to stop it. Once Processing appears, the phone may already be applying the change. Wait for Completed or Needs attention. Each phone handles one request at a time. If Timed out appears after 90 seconds, check the phone’s connection, sharing notification and current limits before trying again. TimeJudge has a separate five-minute timeout.
+
+To remove an offline phone, open My devices → Disconnect, check its name and number, then confirm. Telegram access ends immediately. The phone sees the change when it reconnects. Local limits, TimeJudge pairing and Telegram chat history stay in place. A command already received may still take effect.
 
 Telegram messages are cloud messages. Cloudflare processes the requests and Telegram receives the replies. Prefer limited permissions. If a parent device is lost, unlink on the sharing phone. Delete chat messages separately.
 

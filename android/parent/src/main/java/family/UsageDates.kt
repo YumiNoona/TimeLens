@@ -1,5 +1,7 @@
 package family
 
+import androidx.core.content.edit
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,7 +25,7 @@ import java.time.*
     val stats=live ?: cached?.takeIf { it.optString("day")==day.toString() }
     fun show(date:LocalDate){
         selected=date
-        c.pair(id).edit().putString("usageDay",date.toString()).putLong("requested",now).apply()
+        c.pair(id).edit { putString("usageDay",date.toString()).putLong("requested",now) }
     }
     JudgeDate(day,first,today,::show)
     when{

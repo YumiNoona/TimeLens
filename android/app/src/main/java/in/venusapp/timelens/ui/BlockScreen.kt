@@ -1,5 +1,7 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.content.edit
+
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.clickable
@@ -95,7 +97,7 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                     var edge by remember { mutableStateOf(store.getBoolean("edge", true)) }
                     SettingSwitch("Time remaining", "Hidden in Google Pay and PhonePe", edge) { value ->
                         edge = value
-                        store.edit().putBoolean("edge", value).apply()
+                        store.edit { putBoolean("edge", value) }
                         AppBlockService.changed(context)
                     }
                     OutlinedButton({ banner = true }, Modifier.fillMaxWidth()) { Text("Customize blocking banner") }

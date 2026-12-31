@@ -1,4 +1,6 @@
 package family
+
+import androidx.core.content.edit
 import `in`.venusapp.timelens.ui.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -81,7 +83,7 @@ import org.json.JSONArray
     if(clear)LensDialog(DialogMark.Delete,onDismissRequest={clear=false},title={Text("Clear this profile’s history?")},
         text={Text("Saved places stay. Earlier samples will be ignored on this parent phone.")},
         confirmButton={TextButton({
-            synchronized(PlaceBook){Tracks.get(c).clear(id);s.edit().remove("trail").remove("events").remove("lastFix").remove("fixTime").putLong("clearBefore",now).putLong("through",now).apply()}
+            synchronized(PlaceBook){Tracks.get(c).clear(id);s.edit { remove("trail").remove("events").remove("lastFix").remove("fixTime").putLong("clearBefore",now).putLong("through",now) }}
             clear=false;history=false
         }){Text("Clear")}},dismissButton={TextButton({clear=false}){Text("Cancel")}})
     selected?.let { p ->

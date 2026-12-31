@@ -56,6 +56,8 @@ On the supervised phone, open **Settings → Security → Blocking protection �
 
 **Ordinary phone** — Add extra removal step uses Android device administration. The owner can remove it. Use Turn off extra removal step before uninstalling.
 
+**Device Owner setup and removal.** On builds showing **Set up with a PC**, see the [Device Owner guide](Device-Owner.md). This development option is for account-free test devices only. The ordinary admin switch cannot enroll the phone.
+
 **Managed device** — An independently provisioned device or profile owner can enforce policies in its authorized scope. When available, use Allow new app installs, Protect clock and time zone, and uninstall protection. A profile policy only covers that profile. A normal APK install cannot create full device ownership. No mode guarantees that every workaround is impossible.
 
 ## 3. Daily screen time, exceptions and calls

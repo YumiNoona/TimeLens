@@ -3,6 +3,7 @@ package `in`.venusapp.timelens.ui
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import `in`.venusapp.timelens.platform.ManagedApps
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -192,8 +193,10 @@ internal fun SettingsScreen(
                         Spacer(Modifier.width(10.dp))
                         Text(if (prefs.pinHash.isEmpty()) "Set a blocking PIN" else "Change blocking PIN")
                     }
-                    if (prefs.pinHash.isNotEmpty())
-                        TextButton(onClick = { guard { model.edit { it.preferences.pinHash = "" } } }) {
+                    if (prefs.pinHash.isNotEmpty() && !ManagedApps.available(context))
+                        TextButton(onClick = { guard { model.edit {
+                            if (!ManagedApps.available(context)) it.preferences.pinHash = ""
+                        } } }) {
                             Text("Remove PIN")
                         }
                     Text(

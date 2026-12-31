@@ -80,6 +80,7 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit, permi
             FilledTonalButton(permissions, Modifier.fillMaxWidth()) { Text("Review permissions") }
     }
     val policy = status
+    if (policy != null && !busy) OwnerPanel(model.preferences, policy) { revision++ }
     SettingsGroup(if (policy?.managed == true) "Device policies" else "Removal protection") {
         if (policy == null)
             Text("Checking Android protection…", style = MaterialTheme.typography.bodySmall)
@@ -179,6 +180,8 @@ internal fun ProtectionPanel(model: AppModel, guard: (() -> Unit) -> Unit, permi
                 }
                 val calls = `in`.venusapp.timelens.data.CallSettings(context)
                 calls.save(false, calls.policy)
+                context.stopService(android.content.Intent(context, `in`.venusapp.timelens.platform.DashboardService::class.java))
+                `in`.venusapp.timelens.platform.ManagedApps.select(context, emptySet())
             }
             update {
                 val current = controller.status()

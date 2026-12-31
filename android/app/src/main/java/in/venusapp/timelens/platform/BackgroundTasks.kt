@@ -23,7 +23,7 @@ object BackgroundTasks {
     fun setup(context: Context) {
         val prefs = Preferences(context)
         val jobs = context.getSystemService(JobScheduler::class.java)
-        if (DriveSync(context).enabled || prefs.backgroundArchive || HistoryBackup(context).enabled || DailyReports(context).enabled || OnlineBackup(context).enabled) {
+        if (ManagedApps.needsCleanup(context) || DriveSync(context).enabled || prefs.backgroundArchive || HistoryBackup(context).enabled || DailyReports(context).enabled || OnlineBackup(context).enabled) {
             if (jobs.getPendingJob(ARCHIVE_JOB) == null)
                 jobs.schedule(
                     JobInfo.Builder(
@@ -133,6 +133,7 @@ class ArchiveJobService : JobService() {
                 var retry = false
                 try {
                     val prefs = Preferences(applicationContext)
+                    ManagedApps.reconcile(applicationContext)
                     if (prefs.backgroundArchive)
                         UsageRepository(applicationContext, prefs).use { it.forceArchive() }
                     BackgroundTasks.finishFocus(applicationContext)
@@ -178,8 +179,15 @@ class FocusAlarmReceiver : BroadcastReceiver() {
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED)
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            if (ManagedApps.needsCleanup(context)) {
+                val pending = goAsync()
+                CoroutineScope(Dispatchers.IO).launch {
+                    try { ManagedApps.reconcile(context) } finally { pending.finish() }
+                }
+            }
             FamilyService.resume(context)
+        }
         if (
             intent.action in
                 listOf(

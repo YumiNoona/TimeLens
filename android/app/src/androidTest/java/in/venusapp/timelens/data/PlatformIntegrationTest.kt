@@ -15,6 +15,34 @@ import org.junit.Test
  */
 class PlatformIntegrationTest {
     @Test
+    fun expiryNotificationWithoutAccessibility() {
+        val prefs = Preferences(context)
+        val old = prefs.budgets
+        val manager = context.getSystemService(android.app.NotificationManager::class.java)
+        val rule = `in`.venusapp.timelens.domain.SharedBudget(name = "QA allowance", minutes = 1)
+        val spent = UsageRepository(context, prefs).use { it.budgetUsage(listOf(rule), System.currentTimeMillis()) }
+        org.junit.Assume.assumeTrue(manager.areNotificationsEnabled() && (spent[rule.id] ?: 0L) >= 60000L)
+        check(!AppBlockService.connected)
+        fun alerts() = manager.activeNotifications.filter {
+            it.notification.extras.getString(android.app.Notification.EXTRA_TEXT) == rule.name
+        }
+        try {
+            prefs.budgets = listOf(rule)
+            BudgetAlerts.check(context, prefs, includeExpiry = true)
+            await("Display expiry even without warning thresholds") { alerts().isNotEmpty() }
+            assertEquals("Time limit reached", alerts().first().notification.extras.getString(android.app.Notification.EXTRA_TITLE))
+            alerts().forEach { manager.cancel(it.id) }
+            await("Dismiss alert") { alerts().isEmpty() }
+            BudgetAlerts.check(context, prefs, includeExpiry = true)
+            SystemClock.sleep(500)
+            assertTrue(alerts().isEmpty())
+        } finally {
+            prefs.budgets = old
+            alerts().forEach { manager.cancel(it.id) }
+        }
+    }
+
+    @Test
     fun dashboardWithoutAccessibility() {
         val prefs = Preferences(context)
         val old = prefs.budgets
@@ -32,6 +60,10 @@ class PlatformIntegrationTest {
             prefs.blocksEnabled = false
             prefs.budgets = listOf(`in`.venusapp.timelens.domain.SharedBudget(minutes = 1440))
             val root = render(true)
+            if (!ManagedApps.available(context)) {
+                assertTrue(runCatching { ManagedApps.select(context, setOf("com.android.chrome")) }.isFailure)
+                assertTrue(ManagedApps.selected(context).isEmpty())
+            }
             val liveButton = render(false).findViewById<android.view.View>(`in`.venusapp.timelens.R.id.live)
             instrumentation.runOnMainSync { assertTrue(liveButton.performClick()) }
             await("Start live from the widget") { DashboardService.running }

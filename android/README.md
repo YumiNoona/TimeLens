@@ -75,6 +75,18 @@ Set the untracked signing.properties fields storeFile, storePassword, keyAlias a
 
 Use the Android_Emulator AVD in a temporary read-only session for :app:connectedDebugAndroidTest. These tests modify the debug installation’s data and permissions. App-activity exports are not complete backups of every preference, rule, website observation or PIN. Build 80728 uses the production package `com.veilafk.timelens` and the local TimeLens release key. Some older builds use another certificate. Keep that installation until its data has been backed up and verified. See [signing identities](DRIVE.md). The older `in.venusapp.timelens` package installs separately. To transfer app activity, use Save JSON in the old app and Restore Android JSON export in the new app. Keep the old app until you verify the import. Future in-place updates require the same package ID and signing key.
 
+## Device Owner
+
+See the [setup and removal guide](../docs/Device-Owner.md) before using the PIN-protected PC helper. Use monitor mode on existing phones with accounts.
+
+## Live limits without Accessibility
+
+In Block → Apps, save a phone or app group allowance. Allow Usage access and notifications. Tap Start live in Shared time limits or on the Daily dashboard. No widget is required. TimeLens checks usage about every ten seconds while the screen is on and sends configured warnings and a limit-reached notification. Android can delay checks.
+
+On ordinary phones this mode only monitors. Android Digital Wellbeing app timers can enforce individual limits separately. They do not sync with TimeLens. Web filtering still requires Accessibility.
+
+If TimeLens is already the Android device owner, choose Managed apps and explicitly select apps to suspend under the saved phone and group allowances. Suspension hides those apps' notifications. Exclude banking, emergency and medical apps. Protected packages stay available. Stop live releases suspensions and ends monitoring. Start live also starts the saved selection again. Suspending a package is not a full device lock. A killed service can delay release until the next background check. Open TimeLens and clear Managed apps to request release immediately. Do not force-stop the app while suspension is active.
+
 ## Daily dashboard
 
 Allow Usage access in TimeLens. In Block → Apps, add a whole-phone allowance. Open Settings → Preview home screen widgets → Daily dashboard → + Add and confirm placement. Tap Start live on the widget. The countdown ticks every second. App totals and exceptions refresh about every 15 seconds while the screen is on. Tap Next to see more apps, or tap the clock to refresh. Stop live returns to periodic snapshots. With no active allowance, the widget shows today’s screen time.

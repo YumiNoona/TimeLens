@@ -107,7 +107,12 @@ class DashboardTile : AppWidgetProvider() {
                 else -> {
                     val total = limit.rule.minutes.coerceAtLeast(1) * 60000L
                     remote.setProgressBar(R.id.tile_progress, 100, (left * 100 / total).coerceIn(0,100).toInt(), false)
-                    val mode = if (prefs.blocksEnabled && AppBlockService.connected) "" else "  ·  Monitor only"
+                    val mode = when {
+                        live && ManagedApps.failed(c) -> "  ·  Check limits"
+                        live && ManagedApps.selected(c).isNotEmpty() && ManagedApps.available(c) -> "  ·  Selected apps"
+                        prefs.blocksEnabled && AppBlockService.connected -> ""
+                        else -> "  ·  Monitor only"
+                    }
                     "${duration(limit.spent ?: 0)} of ${duration(total)} used$mode"
                 }
             })
@@ -153,11 +158,19 @@ class DashboardService : Service() {
         job = scope.launch {
             while (isActive) {
                 val left = withContext(Dispatchers.IO) {
-                    runCatching { DashboardTile.update(applicationContext) }
+                    val alerts = runCatching {
+                        BudgetAlerts.check(applicationContext, Preferences(applicationContext), includeExpiry = true)
+                    }.getOrDefault(10000L)
+                    runCatching { ManagedApps.reconcile(applicationContext) }
+                        .onFailure { Log.w("TimeLensDashboard", "Managed app check failed", it) }
+                    val remaining = runCatching { DashboardTile.update(applicationContext) }
                         .onFailure { Log.w("TimeLensDashboard", "Widget update failed", it) }.getOrNull()
+                    minOf(alerts, remaining ?: 15000L)
                 }
-                if (!getSystemService(PowerManager::class.java).isInteractive) break
-                delay(left?.coerceIn(250L, 15000L) ?: 15000L)
+                if (!getSystemService(PowerManager::class.java).isInteractive) {
+                    if (!ManagedApps.needsCleanup(applicationContext)) break
+                    delay(60000L)
+                } else delay(left.coerceIn(250L, 15000L))
             }
         }
     }
@@ -168,7 +181,7 @@ class DashboardService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(channel, "Daily dashboard", NotificationManager.IMPORTANCE_LOW))
         val note = Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Daily dashboard is live").setContentText("Updating your home screen widget")
+            .setContentTitle("Daily dashboard is live").setContentText("Checking time limits and updating your widget")
             .setOngoing(true).setShowWhen(false)
             .addAction(Notification.Action.Builder(null, "Stop live", DashboardTile.action(this, DashboardTile.STOP)).build())
             .build()
@@ -177,6 +190,7 @@ class DashboardService : Service() {
         ContextCompat.registerReceiver(this, screen, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(AppBlockService.ACTION_CHANGED)
             addAction(Intent.ACTION_DATE_CHANGED)
             addAction(Intent.ACTION_TIME_CHANGED)
             addAction(Intent.ACTION_TIMEZONE_CHANGED)
@@ -188,7 +202,10 @@ class DashboardService : Service() {
         running = false
         scope.cancel()
         unregisterReceiver(screen)
-        CoroutineScope(Dispatchers.IO).launch { DashboardTile.update(applicationContext) }
+        CoroutineScope(Dispatchers.IO).launch {
+            ManagedApps.reconcile(applicationContext)
+            DashboardTile.update(applicationContext)
+        }
         super.onDestroy()
     }
 }

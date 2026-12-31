@@ -17,7 +17,9 @@ import `in`.venusapp.timelens.domain.PinSecurity
 import kotlinx.coroutines.*
 
 @Composable
-internal fun PinChallenge(prefs: Preferences, onVerified: () -> Unit, onDismiss: () -> Unit) {
+internal fun PinChallenge(prefs: Preferences, onVerified: () -> Unit, onDismiss: () -> Unit,
+    titleText: String = "Unlock blocking controls",
+    messageText: String = "Enter your blocking PIN to change or pause protection.") {
     var pin by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -52,11 +54,11 @@ internal fun PinChallenge(prefs: Preferences, onVerified: () -> Unit, onDismiss:
     }
     LensDialog(DialogMark.Lock,
         onDismissRequest = onDismiss,
-        title = { Text("Unlock blocking controls") },
+        title = { Text(titleText) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 LaunchedEffect(Unit) { requester.requestFocus() }
-                Text("Enter your blocking PIN to change or pause protection.")
+                Text(messageText)
                 OutlinedTextField(
                     pin,
                     { pin = it.filter(Char::isDigit).take(12) },

@@ -52,9 +52,7 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
             Text("Shared time limits", style = MaterialTheme.typography.titleMedium)
             Text("Phone time counts every unlocked minute except allowed apps.",
                 style = MaterialTheme.typography.bodySmall)
-            if (budgets.isNotEmpty() && (!model.preferences.blocksEnabled || state.day?.hasAccess != true ||
-                    !`in`.venusapp.timelens.platform.AppBlockService.connected))
-                Text("Usage access powers the dashboard. Turn on Blocking and Accessibility to enforce limits.", color = MaterialTheme.colorScheme.error)
+            if (budgets.isNotEmpty()) LiveLimits(model, state, safe, guard)
             budgets.forEach { original ->
                 val b = effective[original.id] ?: original
                 val used = state.budgetUsage[b.id]

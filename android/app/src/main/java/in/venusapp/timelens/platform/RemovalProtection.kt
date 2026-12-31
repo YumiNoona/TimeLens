@@ -70,6 +70,23 @@ class RemovalProtection(private val context: Context) {
         }
     }
 
+    /** The Android API is best effort. Never substitute a reset if it fails. */
+    @Suppress("DEPRECATION")
+    internal fun leaveDeviceOwner() {
+        check(manager.isDeviceOwnerApp(context.packageName))
+        context.stopService(Intent(context, DashboardService::class.java))
+        ManagedApps.select(context, emptySet())
+        check(!ManagedApps.needsCleanup(context)) { "Some apps are still suspended" }
+        val current = status()
+        if (current.installsBlocked) restrictInstalls(false)
+        if (current.clockProtected && android.os.Build.VERSION.SDK_INT >= 30) protectClock(false)
+        if (current.uninstallBlocked) setManagedBlock(false)
+        val ready = status()
+        check(ready.deviceOwner && !ready.installsBlocked && !ready.clockProtected && !ready.uninstallBlocked)
+        manager.clearDeviceOwnerApp(context.packageName)
+        check(!manager.isDeviceOwnerApp(context.packageName))
+    }
+
     fun removePersonalAdministrator() {
         check(!status().managed) {
             "Use the managed-device release control or contact your administrator."

@@ -16,7 +16,7 @@ class AppLock(context: Context) {
         val hash = pin?.let(PinSecurity::hash)
         synchronized(mutex) {
             check(store.commitChecked {
-                putString("hash",hash).remove("attempts").remove("retryAt")
+                putString("hash",hash).remove("dashboardVisible").remove("attempts").remove("retryAt")
                 if(hash==null)remove("recovery")
             })
         }

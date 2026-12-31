@@ -16,8 +16,8 @@ android {
         applicationId = "com.veilafk.timelens"
         minSdk = 29
         targetSdk = 36
-        versionCode = 80727
-        versionName = "4.2.3"
+        versionCode = 80728
+        versionName = "5.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")

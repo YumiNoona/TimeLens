@@ -1,5 +1,6 @@
 package `in`.venusapp.timelens.ui
 
+import androidx.core.content.edit
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.view.LayoutInflater
@@ -32,7 +33,18 @@ import `in`.venusapp.timelens.platform.*
         AnimatedVisibility(open) {
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Text("Live previews · Sample data", style = MaterialTheme.typography.labelMedium)
+                val lock = remember { `in`.venusapp.timelens.data.AppLock(context) }
+                if (lock.enabled) {
+                    var allowed by remember { mutableStateOf(lock.store.getBoolean("dashboardVisible", false)) }
+                    SettingSwitch("Dashboard with App Lock", "Show remaining time and app names on the home screen", allowed) {
+                        allowed = it
+                        lock.store.edit { putBoolean("dashboardVisible", allowed) }
+                        context.sendBroadcast(android.content.Intent(context, DashboardTile::class.java)
+                            .setAction(DashboardTile.REFRESH))
+                    }
+                }
                 listOf(
+                    Triple("Daily dashboard",R.layout.tl_dashboard,DashboardTile::class.java),
                     Triple("Screen time",R.layout.tl_usage,UsageTile::class.java),
                     Triple("Time left",R.layout.tl_balance,BalanceTile::class.java),
                     Triple("Take a break",R.layout.tl_break,BreakTile::class.java),
@@ -46,6 +58,7 @@ import `in`.venusapp.timelens.platform.*
                         }) { Text("+ Add") }
                     }
                     TilePreview(layout)
+                    if (layout == R.layout.tl_dashboard) Text("Tap Start live on the widget. Usage access is enough. Tap the clock to refresh.", style = MaterialTheme.typography.bodySmall)
                 }
                 if(fallback)Text("Press and hold an empty area of your home screen, then choose Widgets → TimeLens.")
             }
@@ -64,7 +77,7 @@ private fun TilePreview(layout: Int) {
     AndroidView(
         factory = { context ->
             val root = LayoutInflater.from(context).inflate(layout, null, false)
-            if (layout == R.layout.tl_balance) {
+            if (layout == R.layout.tl_balance || layout == R.layout.tl_dashboard) {
                 root.findViewById<View>(R.id.amount).visibility = View.GONE
                 root.findViewById<Chronometer>(R.id.countdown).apply {
                     visibility = View.VISIBLE
@@ -81,9 +94,9 @@ private fun TilePreview(layout: Int) {
             }
             root
         },
-        modifier = Modifier.fillMaxWidth().height(138.dp),
+        modifier = Modifier.fillMaxWidth().height(if (layout == R.layout.tl_dashboard) 254.dp else 138.dp),
         update = { root ->
-            val art = root.findViewById<ImageView>(R.id.tile_art)
+            val art = root.findViewById<ImageView>(R.id.tile_art) ?: return@AndroidView
             val scale = if (breathing) 0.72f + phase * 0.28f else 0.94f + phase * 0.06f
             art.scaleX = scale
             art.scaleY = scale

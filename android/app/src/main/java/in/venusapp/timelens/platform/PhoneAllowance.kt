@@ -14,9 +14,9 @@ import `in`.venusapp.timelens.domain.*
 internal data class Allowance(val rule: SharedBudget, val spent: Long?, val left: Long?, val paused: Boolean, val activeApp:String?)
 internal fun Allowance.counting() = (left ?: 0)>0 && activeApp?.let(rule::includes)==true
 
-internal fun phoneAllowance(c: Context, showGroup: Boolean = false): Allowance? {
+internal fun phoneAllowance(c: Context, showGroup: Boolean = false, dashboard: Boolean = false): Allowance? {
     val p = Preferences(c)
-    if (!p.blocksEnabled) return null
+    if (!dashboard && !p.blocksEnabled) return null
     val now = ZonedDateTime.now()
     val ms = now.toInstant().toEpochMilli()
     val active = p.effectiveBudgets.filter { it.window(now) != null }
@@ -77,7 +77,7 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
         setColor(color)
         cornerRadii=floatArrayOf(20f,20f,0f,0f,0f,0f,20f,20f).map { dp(it.toInt()).toFloat() }.toFloatArray()
     }
-    private var paymentVisible = false
+    private var paymentVisible = true
     fun setPaymentVisible(visible: Boolean) {
         if (paymentVisible == visible) return
         paymentVisible = visible
@@ -89,7 +89,7 @@ internal class PhoneEdge(private val service: AppBlockService, private val scope
             while(isActive) {
                 val prefs=Preferences(service)
                 val visible=!paymentVisible && service.interactive() && prefs.blocksEnabled &&
-                    service.getSharedPreferences("timelens",0).getBoolean("edge",true) &&
+                    service.getSharedPreferences("timelens",0).getBoolean("floatingTimer",false) &&
                     prefs.effectiveBudgets.any { it.phone && it.window(ZonedDateTime.now())!=null }
                 if(!visible) dismiss() else if(view==null) show(false)
                 changed()

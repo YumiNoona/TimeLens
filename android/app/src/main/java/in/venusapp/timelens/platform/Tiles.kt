@@ -42,6 +42,7 @@ open class LensTile: AppWidgetProvider() {
             return if(m>=60) "${m/60}h ${m%60}m" else "$m min"
         }
         @Synchronized fun refresh(c:Context, balanceOnly:Boolean=false): Long? {
+            if (!balanceOnly) DashboardTile.update(c)
             var remaining: Long? = null
             val manager=AppWidgetManager.getInstance(c)
             val today=LocalDate.now()

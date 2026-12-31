@@ -4,6 +4,10 @@ import android.content.Context
 import android.content.Intent
 
 object AppSafety {
+    const val PAYMENT_EXTRAS = "payment_extras"
+    fun paymentApps(context: Context) = `in`.venusapp.timelens.domain.PaymentApps.defaults +
+        context.getSharedPreferences("timelens", 0).getStringSet(PAYMENT_EXTRAS, emptySet()).orEmpty()
+
     fun protectedPackages(context: Context): Set<String> {
         val home =
             context.packageManager
@@ -36,6 +40,6 @@ object AppSafety {
             home,
             settings,
             dialer,
-        )
+        ) + paymentApps(context)
     }
 }

@@ -15,6 +15,50 @@ import org.junit.Test
  */
 class PlatformIntegrationTest {
     @Test
+    fun dashboardWithoutAccessibility() {
+        val prefs = Preferences(context)
+        val old = prefs.budgets
+        val blocking = prefs.blocksEnabled
+        val lock = AppLock(context)
+        fun render(live: Boolean): android.view.View {
+            val (remote, left) = DashboardTile.render(context, next = false, live = live)
+            if (live) assertTrue("Clock needs an unlocked phone with usage access", (left ?: 0) > 0)
+            lateinit var root: android.view.View
+            instrumentation.runOnMainSync { root = remote.apply(context, android.widget.FrameLayout(context)) }
+            return root
+        }
+        check(!lock.enabled && !AppBlockService.connected)
+        try {
+            prefs.blocksEnabled = false
+            prefs.budgets = listOf(`in`.venusapp.timelens.domain.SharedBudget(minutes = 1440))
+            val root = render(true)
+            val liveButton = render(false).findViewById<android.view.View>(`in`.venusapp.timelens.R.id.live)
+            instrumentation.runOnMainSync { assertTrue(liveButton.performClick()) }
+            await("Start live from the widget") { DashboardService.running }
+            instrumentation.runOnMainSync {
+                assertTrue(root.findViewById<android.view.View>(`in`.venusapp.timelens.R.id.live).performClick())
+            }
+            await("Stop live from the widget") { !DashboardService.running }
+            val clock = root.findViewById<android.widget.Chronometer>(`in`.venusapp.timelens.R.id.countdown)
+            assertTrue(clock.isCountDown)
+            assertEquals(android.view.View.VISIBLE, clock.visibility)
+            assertTrue(root.findViewById<android.widget.TextView>(`in`.venusapp.timelens.R.id.summary).text.contains("Monitor only"))
+            assertEquals(android.view.View.GONE, render(false).findViewById<android.view.View>(`in`.venusapp.timelens.R.id.countdown).visibility)
+            prefs.budgets = emptyList()
+            assertEquals("No active phone limit", render(false).findViewById<android.widget.TextView>(`in`.venusapp.timelens.R.id.summary).text)
+            lock.set("123456")
+            assertEquals("Locked", render(false).findViewById<android.widget.TextView>(`in`.venusapp.timelens.R.id.amount).text)
+            lock.store.edit().putBoolean("dashboardVisible", true).apply()
+            assertEquals("No active phone limit", render(false).findViewById<android.widget.TextView>(`in`.venusapp.timelens.R.id.summary).text)
+        } finally {
+            context.stopService(android.content.Intent(context, DashboardService::class.java))
+            lock.set(null)
+            prefs.budgets = old
+            prefs.blocksEnabled = blocking
+        }
+    }
+
+    @Test
     fun revokingUsageAccessPreservesSavedHistory() {
         val automation =
             instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
@@ -59,10 +103,22 @@ class PlatformIntegrationTest {
         val oldRules = prefs.blockRules
         val oldBlocks = prefs.blocksEnabled
         val oldPause = prefs.blockPauseUntil
-        val browser = "com.brave.browser"
+        val browser = InstrumentationRegistry.getArguments().getString("strictBrowser") ?: "com.brave.browser"
+        val store = context.getSharedPreferences("timelens", 0)
+        val previous = store.getStringSet(AppSafety.PAYMENT_EXTRAS, emptySet()).orEmpty()
+        fun protect(apps: Set<String>) {
+            store.edit().putStringSet(AppSafety.PAYMENT_EXTRAS, apps).apply()
+            AppBlockService.changed(context)
+        }
         val service = "${context.packageName}/${AppBlockService::class.java.name}"
         try {
             assertNotNull("Install Brave on the isolated emulator first", context.packageManager.getLaunchIntentForPackage(browser))
+            val automatic = AppSafety.protectedPackages(context)
+            assertTrue("com.google.android.apps.nbu.paisa.user" in automatic)
+            assertTrue("com.phonepe.app" in automatic)
+            assertTrue("com.snapwork.hdfc" in automatic)
+            assertFalse("com.phonepe.app.clone" in automatic)
+            protect(previous - browser)
             prefs.blockRules = listOf(BlockRule(browser, "strict"))
             prefs.blocksEnabled = true
             prefs.blockPauseUntil = System.currentTimeMillis() + 300_000
@@ -71,6 +127,12 @@ class PlatformIntegrationTest {
             await("Accessibility must connect") { AppBlockService.connected }
             shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p $browser")
             await("Strict must ignore the old global pause") { AppBlockService.blockedApp == browser }
+            protect(previous + browser)
+            await("Release an active block for a protected bank") { AppBlockService.blockedApp.isEmpty() }
+            SystemClock.sleep(1500)
+            assertTrue(AppBlockService.blockedApp.isEmpty())
+            protect(previous - browser)
+            await("Restore strict blocking after removing payment protection") { AppBlockService.blockedApp == browser }
             shell("input keyevent KEYCODE_SLEEP")
             await("Screen off must release overlays") { AppBlockService.blockedApp.isEmpty() }
             shell("input keyevent KEYCODE_WAKEUP")
@@ -83,7 +145,7 @@ class PlatformIntegrationTest {
             prefs.blockRules = oldRules
             prefs.blocksEnabled = oldBlocks
             prefs.blockPauseUntil = oldPause
-            AppBlockService.changed(context)
+            protect(previous)
             if (oldServices == null) shell("settings delete secure enabled_accessibility_services")
             else shell("settings put secure enabled_accessibility_services $oldServices")
             shell("settings put secure accessibility_enabled $oldEnabled")

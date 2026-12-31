@@ -17,8 +17,8 @@ android {
         applicationId = "com.veilafk.timelens.parent"
         minSdk = 29
         targetSdk = 36
-        versionCode = 40203
-        versionName = "4.2.3"
+        versionCode = 50000
+        versionName = "5.0.0"
     }
     sourceSets["main"].java.srcDir("../family/src/main/java")
     sourceSets["main"].java.srcDir("../common-ui")

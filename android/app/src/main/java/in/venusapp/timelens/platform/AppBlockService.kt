@@ -33,11 +33,16 @@ class AppBlockService : AccessibilityService() {
     private var foreground = ""
         set(value) {
             field = value
-            phoneEdge.setPaymentVisible(isPaymentApp(value))
+            updateEdgeVisibility()
         }
 
-    private fun isPaymentApp(app: String) = app == "com.google.android.apps.nbu.paisa.user" ||
-        app == "com.phonepe.app" || app == "com.google.android.apps.walletnfcrel"
+    private fun updateEdgeVisibility() {
+        phoneEdge.setPaymentVisible(foreground.isBlank() || isPaymentApp(foreground) ||
+            foreground == "com.android.systemui" || foreground == "android")
+    }
+
+    private var payments = emptySet<String>()
+    private fun isPaymentApp(app: String) = app in payments
     private var overlayApp = ""
     private var overlayTarget = ""
     private var overlayReason = ""
@@ -82,7 +87,7 @@ class AppBlockService : AccessibilityService() {
         object : Runnable {
             override fun run() {
                 if (
-                    interactive() && BrowserAddressReader.supported(foreground) &&
+                    interactive() && !isPaymentApp(foreground) && BrowserAddressReader.supported(foreground) &&
                         Preferences(applicationContext).websiteTracking
                 ) {
                     pollBrowser()
@@ -96,6 +101,7 @@ class AppBlockService : AccessibilityService() {
         !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
     private val screenChanges = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            foreground = ""
             phoneEdge.start()
             sampleActivity(stop = true)
             handler.removeCallbacks(browserPoll)
@@ -121,6 +127,18 @@ class AppBlockService : AccessibilityService() {
         object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 task?.cancel()
+                // A transient window can take focus while a block is dismissed.
+                // Reconcile the active package before applying changed exemptions.
+                if (interactive() && overlay == null) {
+                    val active = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                    if (!active.isNullOrBlank() && active != foreground) {
+                        browserTask?.cancel()
+                        host = ""
+                        websiteHost = ""
+                        observedAt = 0
+                        foreground = active
+                    }
+                }
                 configureBrowserAccess()
                 removeOverlay()
                 handler.removeCallbacks(browserPoll)
@@ -148,7 +166,7 @@ class AppBlockService : AccessibilityService() {
             ContextCompat.RECEIVER_NOT_EXPORTED)
         BackgroundTasks.setup(this)
         // Re-evaluate the already open app if Android restarts the service mid-session.
-        if (interactive() && Preferences(applicationContext).blocksEnabled) {
+        if (interactive()) {
             val current = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
             if (foreground.isEmpty() && current != null) {
                 foreground = current
@@ -160,6 +178,8 @@ class AppBlockService : AccessibilityService() {
     }
 
     private fun configureBrowserAccess() {
+        payments = AppSafety.paymentApps(this)
+        updateEdgeVisibility()
         phoneEdge.start()
         val preferences = Preferences(applicationContext)
         val enabled = preferences.websiteTracking
@@ -212,7 +232,7 @@ class AppBlockService : AccessibilityService() {
         if (top == overlayApp) return@Runnable
         val home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
             ?.activityInfo?.packageName
-        if (top == home) {
+        if (top == home || isPaymentApp(top)) {
             task?.cancel()
             handler.removeCallbacks(browserPoll)
             browserTask?.cancel()
@@ -220,6 +240,7 @@ class AppBlockService : AccessibilityService() {
             websiteHost = ""
             observedAt = 0
             foreground = top
+            sampleActivity(stop = true)
             removeOverlay()
         }
     }
@@ -275,7 +296,13 @@ class AppBlockService : AccessibilityService() {
         }
         foreground = app
         if(switched)phoneEdge.changed()
-        if (app != overlayApp) removeOverlay()
+        if (app != overlayApp || isPaymentApp(app)) removeOverlay()
+        if (isPaymentApp(app)) {
+            task?.cancel()
+            handler.removeCallbacks(recheck)
+            sampleActivity(stop = true)
+            return
+        }
         if (switched && signalsEnabled) sampleActivity()
         if (
             Preferences(applicationContext).websiteTracking && BrowserAddressReader.supported(app)
@@ -302,7 +329,7 @@ class AppBlockService : AccessibilityService() {
     private fun pollBrowser() {
         if (browserTask?.isActive == true) return
         val prefs = Preferences(applicationContext)
-        if (!prefs.websiteTracking || !BrowserAddressReader.supported(foreground)) return
+        if (isPaymentApp(foreground) || !prefs.websiteTracking || !BrowserAddressReader.supported(foreground)) return
         val now = System.currentTimeMillis()
         val interactive =
             getSystemService(android.os.PowerManager::class.java).isInteractive &&
@@ -359,7 +386,7 @@ class AppBlockService : AccessibilityService() {
     private fun evaluate(app: String) {
         handler.removeCallbacks(recheck)
         task?.cancel()
-        if (!interactive() || app.isEmpty() || app in safePackages()) {
+        if (!interactive() || app.isEmpty() || isPaymentApp(app) || app in safePackages()) {
             removeOverlay()
             return
         }
@@ -507,6 +534,7 @@ class AppBlockService : AccessibilityService() {
     }
 
     private fun showOverlay(app: String, reason: String, prefs: Preferences, target: String = app, budget: SharedBudget? = null) {
+        if (app != foreground || isPaymentApp(app)) return
         if (overlay != null && overlayApp == app && overlayTarget == target && overlayReason == reason) return
         overlayReason = reason
         removeOverlay()

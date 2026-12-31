@@ -64,7 +64,8 @@ class PlaybackService : NotificationListenerService() {
             prefs.budgets.filter { it.enabled && !it.phone && it.countPlayback }.flatMap { it.packages }.toSet()
         else emptySet()
         controllers = if (packages.isEmpty()) emptyList() else runCatching {
-            sessions.getActiveSessions(component).filter { it.packageName in packages }
+            val payments = AppSafety.paymentApps(this)
+            sessions.getActiveSessions(component).filter { it.packageName in packages && it.packageName !in payments }
         }.getOrDefault(emptyList())
         controllers.forEach { it.registerCallback(callback, handler) }
         measure()

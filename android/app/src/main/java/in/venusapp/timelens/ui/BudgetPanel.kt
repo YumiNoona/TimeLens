@@ -54,7 +54,7 @@ internal fun BudgetPanel(model: AppModel, state: UiState, safe: Set<String>, gua
                 style = MaterialTheme.typography.bodySmall)
             if (budgets.isNotEmpty() && (!model.preferences.blocksEnabled || state.day?.hasAccess != true ||
                     !`in`.venusapp.timelens.platform.AppBlockService.connected))
-                Text("Enable Blocking, Accessibility and Usage access for limits to work.", color = MaterialTheme.colorScheme.error)
+                Text("Usage access powers the dashboard. Turn on Blocking and Accessibility to enforce limits.", color = MaterialTheme.colorScheme.error)
             budgets.forEach { original ->
                 val b = effective[original.id] ?: original
                 val used = state.budgetUsage[b.id]

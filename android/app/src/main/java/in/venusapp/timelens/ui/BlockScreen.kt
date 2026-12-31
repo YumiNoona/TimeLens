@@ -46,12 +46,57 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
     var disclosure by rememberSaveable { mutableStateOf(false) }
     var websites by rememberSaveable { mutableStateOf(false) }
     var banner by rememberSaveable { mutableStateOf(false) }
-    val safe = remember(context) { AppSafety.protectedPackages(context) }
+    val store = context.getSharedPreferences("timelens", 0)
+    var extras by remember { mutableStateOf(store.getStringSet(AppSafety.PAYMENT_EXTRAS, emptySet()).orEmpty()) }
+    var choosePayment by remember { mutableStateOf(false) }
+    val safe = remember(context, extras) { AppSafety.protectedPackages(context) }
     fun guard(action: () -> Unit) {
         if (prefs.pinHash.isEmpty()) action() else pending = action
     }
     fun openAccess() {
         runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+    }
+    if (choosePayment) {
+        val defaults = `in`.venusapp.timelens.domain.PaymentApps.defaults
+        var chosen by remember { mutableStateOf(extras) }
+        var search by remember { mutableStateOf("") }
+        val apps = remember(state.installed, search, extras) {
+            state.installed.filter { it.app != context.packageName &&
+                (it.label.contains(search, true) || it.app.contains(search, true)) }
+                .sortedByDescending { it.app in defaults || it.app in extras }
+        }
+        AlertDialog(
+            onDismissRequest = { choosePayment = false },
+            title = { Text("Protected apps") },
+            text = {
+                Column {
+                    OutlinedTextField(search, { search = it }, singleLine = true, label = { Text("Search apps") })
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        itemsIndexed(apps) { _, item ->
+                            val builtIn = item.app in defaults
+                            val checked = builtIn || item.app in chosen
+                            Row(Modifier.fillMaxWidth().clickable(enabled = !builtIn) {
+                                chosen = if (checked) chosen - item.app else chosen + item.app
+                            }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.label)
+                                    if (builtIn) Text("Automatic", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Checkbox(checked, null, enabled = !builtIn)
+                            }
+                        }
+                        if (apps.isEmpty()) item { Text("No matching apps") }
+                    }
+                }
+            },
+            dismissButton = { TextButton({ choosePayment = false }) { Text("Cancel") } },
+            confirmButton = { Button({
+                store.edit { putStringSet(AppSafety.PAYMENT_EXTRAS, chosen) }
+                extras = chosen
+                choosePayment = false
+                AppBlockService.changed(context)
+            }) { Text("Save") } },
+        )
     }
     val allRules = remember(state.revision) { prefs.blockRules }
     LazyColumn(
@@ -93,12 +138,21 @@ internal fun BlockScreen(permissions: () -> Unit, model: AppModel, modifier: Mod
                     Text(`in`.venusapp.timelens.domain.BrowserCatalog.description,
                         style = MaterialTheme.typography.bodySmall)
                 }
+                SettingsGroup("Banking & payments") {
+                    Text("Protected apps skip blocking, timer overlays and tap tracking. Phone time still counts.",
+                        style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton({ guard { choosePayment = true } }, Modifier.fillMaxWidth()) {
+                        Text("Manage protected apps")
+                    }
+                    Text("If your bank rejects accessibility, switch off TimeLens in Android. Blocking pauses until you turn it back on.",
+                        style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = ::openAccess) { Text("Android accessibility settings") }
+                }
                 SettingsGroup("Display") {
-                    val store = context.getSharedPreferences("timelens", 0)
-                    var edge by remember { mutableStateOf(store.getBoolean("edge", true)) }
-                    SettingSwitch("Time remaining", "Hidden in Google Pay and PhonePe", edge) { value ->
+                    var edge by remember { mutableStateOf(store.getBoolean("floatingTimer", false)) }
+                    SettingSwitch("Floating timer", "Optional · Requires Accessibility. Use the Daily dashboard widget without it.", edge) { value ->
                         edge = value
-                        store.edit { putBoolean("edge", value) }
+                        store.edit { putBoolean("floatingTimer", value) }
                         AppBlockService.changed(context)
                     }
                     OutlinedButton({ banner = true }, Modifier.fillMaxWidth()) { Text("Customize blocking banner") }

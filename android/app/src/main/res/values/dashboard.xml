@@ -1,0 +1,12 @@
+<resources>
+    <string name="dash_title">Daily dashboard</string>
+    <string name="dash_kicker">PHONE TIME LEFT</string>
+    <string name="dash_live">Start live</string>
+    <string name="dash_amount">0:58:00</string>
+    <string name="dash_summary">1h 02m used of 2h</string>
+    <string name="dash_today">TODAY · 1h 02m</string>
+    <string name="dash_more">Next  ›</string>
+    <string name="dash_name1">YouTube</string><string name="dash_used1">28 min</string>
+    <string name="dash_name2">Chrome</string><string name="dash_used2">16 min</string>
+    <string name="dash_name3">Spotify</string><string name="dash_used3">12 min</string>
+</resources>

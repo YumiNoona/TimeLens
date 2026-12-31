@@ -1,9 +1,17 @@
 # TimeLens family handbook
-**Android 4.2.3**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
+**Android 5.0.0**  ·  [Downloads](https://timelens.venusapp.in/#downloads)  ·  [Telegram](https://t.me/TimeLensFamilyBot)
 
 [TimeLens APK for the supervised device](https://timelens.venusapp.in/api/download?platform=android) · [TimeJudge APK for the parent](https://timelens.venusapp.in/api/download?platform=parent)
 
-Install over 4.2.2 to keep local history and connections.
+Install over the previous signed version to keep local history and connections.
+
+## Daily dashboard
+
+Allow Usage access in TimeLens. In Block → Apps, add a whole-phone allowance. Open Settings → Preview home screen widgets → Daily dashboard → + Add and confirm placement. Tap Start live on the widget. The countdown ticks every second. App totals and exceptions refresh about every 15 seconds while the screen is on. Tap Next to see more apps, or tap the clock to refresh. Stop live returns to periodic snapshots. With no active allowance, the widget shows today’s screen time.
+
+The dashboard works without Accessibility. Monitor only means the phone can go past the limit. To enforce limits, turn on Blocking and the TimeLens Accessibility service. The separate floating timer is off by default, including after this update. Turn it on in Block → Settings if needed. Some banks reject any enabled accessibility service, even with the timer hidden.
+
+The live dashboard runs with a foreground notification. App Lock hides usage unless you enable Dashboard with App Lock in the widget previews. Anyone who can see the home screen can then see the app names and times.
 
 ## Start here
 
@@ -55,7 +63,7 @@ On the supervised phone, open **Settings → Security → Blocking protection �
 - **Two-hour phone rule.** Block → Shared time limits → Add shared limit → Whole phone. Set 120 minutes, 00:00–24:00, and the days. Home, Settings and TimeLens count while unlocked. Locking, screen off and allowed apps pause this timer. Essential controls remain reachable even after time runs out.
 - **Music for three hours.** Create an App group for the player, set 180 minutes and enable Continue after phone limit. Enable Background playback and grant notification access. Supported media sessions can count with the display off. A player that has used 120 minutes has 60 left. Unsupported players may not pause automatically.
 - **Normal** allows five-minute breaks subject to the configured PIN. **Medium** requires a blocking PIN for each break. **Strict** offers no local break. Protect rule edits separately.
-- **Warnings and widgets.** Select warning times and vibration in the limit editor. Check the Android notification channel. Turn on Time remaining in Block → Settings. Long-press the launcher to add the countdown widget.
+- **Warnings and widgets.** Select warning times and vibration in the limit editor. Check the Android notification channel. Add the Daily dashboard to the home screen.
 - **Calls.** In Block → Apps → Call limit → Set limit, choose daily minutes. Save full allowed numbers with country codes. Link phone limit applies both caps. Android call screening and redirection can restrict new calls while retaining the existing dialer. Ending eligible active calls at the cap requires TimeLens as the default Phone app. Emergency calls remain available. Internet calls and inaccurate caller ID can escape these controls. Daily reports → Include calls adds masked rows to new reports.
 - **Family break.** Enable Let a parent pause apps locally, blocking and Accessibility. A break pauses eligible apps for 1–120 minutes. It leaves calls and protected controls available. Ending a break does not cancel the daily rule.
 
